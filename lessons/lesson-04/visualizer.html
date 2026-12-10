@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 04 | Backend Mental Model & Express (Async/Await Deep Dive)</title>
+  <link rel="stylesheet" href="../../styles/common.css">
+  <script src="../../scripts/fullscreen.js"></script>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', securityLevel: 'loose' });
+  </script>
+  <style>
+    .screen-window {
+      background: #090d16;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+    }
+    .window-header {
+      background: #0f1523;
+      padding: 0.5rem 0.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    .window-dots { display: flex; gap: 6px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; }
+    .dot-red { background: #ef4444; }
+    .dot-yellow { background: #f59e0b; }
+    .dot-green { background: #10b981; }
+
+    /* Code line active glow */
+    .code-line {
+      display: flex;
+      padding: 2px 8px;
+      border-radius: 4px;
+      transition: all 0.2s;
+      font-size: 0.74rem;
+      line-height: 1.6;
+    }
+    .code-line.active-line {
+      background: rgba(99, 102, 241, 0.28);
+      border-left: 3px solid var(--accent-cyan);
+    }
+    .code-line.wait-line {
+      background: rgba(245, 158, 11, 0.22);
+      border-left: 3px solid #f59e0b;
+      animation: pulseGlow 1s infinite alternate;
+    }
+    @keyframes pulseGlow {
+      from { background: rgba(245, 158, 11, 0.15); }
+      to { background: rgba(245, 158, 11, 0.35); }
+    }
+    .line-num {
+      width: 25px;
+      color: #475569;
+      user-select: none;
+      font-size: 0.72rem;
+      flex-shrink: 0;
+    }
+
+    /* Terminology Cards */
+    .term-card {
+      background: rgba(22, 30, 46, 0.6);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      transition: all 0.2s ease;
+    }
+    .term-card:hover {
+      border-color: var(--accent-indigo);
+      background: rgba(28, 39, 61, 0.85);
+      transform: translateY(-2px);
+    }
+    .term-badge {
+      align-self: flex-start;
+      font-size: 0.68rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .badge-node { background: rgba(16, 185, 129, 0.15); color: #a7f3d0; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .badge-express { background: rgba(99, 102, 241, 0.15); color: #c7d2fe; border: 1px solid rgba(99, 102, 241, 0.3); }
+    .badge-async { background: rgba(245, 158, 11, 0.15); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .badge-http { background: rgba(6, 182, 212, 0.15); color: #a5f3fc; border: 1px solid rgba(6, 182, 212, 0.3); }
+
+    .analogy-box {
+      background: rgba(0, 0, 0, 0.25);
+      border-left: 3px solid var(--accent-cyan);
+      padding: 0.45rem 0.7rem;
+      border-radius: 0 6px 6px 0;
+      font-size: 0.76rem;
+      color: #94a3b8;
+    }
+
+    .code-pill {
+      background: #060911;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 0.3rem 0.5rem;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #e2e8f0;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .filter-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      background: var(--accent-indigo);
+      color: #ffffff;
+      border-color: var(--accent-indigo);
+    }
+
+    /* Event Loop Pipeline Lab */
+    .pipeline-stage-box {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: center;
+      transition: all 0.3s;
+      position: relative;
+    }
+    .pipeline-stage-box.active-stage {
+      border-color: var(--accent-cyan);
+      background: rgba(6, 182, 212, 0.12);
+      box-shadow: 0 0 15px rgba(6, 182, 212, 0.25);
+    }
+    .pipeline-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 1.2rem;
+    }
+
+    /* Comparison Tabs */
+    .code-tab-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      padding: 0.45rem 1rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .code-tab-btn.active {
+      background: var(--accent-indigo);
+      color: #fff;
+      border-color: var(--accent-indigo);
+    }
+  </style>
+</head>
+<body>
+
+  <header class="header-bar">
+    <a href="../../index.html" class="logo-badge">
+      <div class="logo-icon">04</div>
+      <span>Lesson 04: Express & Server Model</span>
+    </a>
+    <div style="display: flex; gap: 0.75rem;">
+      <a href="../lesson-03/visualizer.html" class="btn btn-secondary" style="padding: 0.35rem 0.8rem; font-size: 0.82rem;">← Lesson 03</a>
+      <a href="../../index.html" class="btn btn-secondary" style="padding: 0.35rem 0.8rem; font-size: 0.82rem;">Portal</a>
+      <a href="../lesson-05/visualizer.html" class="btn btn-primary" style="padding: 0.35rem 0.8rem; font-size: 0.82rem;">Lesson 05 →</a>
+    </div>
+  </header>
+
+  <div class="deck-container">
+    
+    <div style="margin-bottom: 2rem; text-align: center;">
+      <span class="card-tag tag-backend">Module 2 &bull; Class 04 / 18</span>
+      <h1 style="font-size: 2.5rem; margin-top: 0.5rem;">The Backend Mental Model & Async/Await Deep Dive</h1>
+      <p style="color: var(--text-muted); max-width: 720px; margin: 0.5rem auto;">
+        Master the single-threaded Node.js runtime, observe real asynchronous route execution with <code>await</code>, explore non-blocking database queries, and test fail-safe error handling.
+      </p>
+    </div>
+
+    <!-- Flagship Visual Simulator: Multi-Mode Express Cockpit -->
+    <div class="section-block">
+      <h2>⚙️ Flagship Interactive Express Cockpit (Async/Await Flow)</h2>
+      <p style="color: var(--text-muted); margin-bottom: 1rem;">
+        Boot the Express server, then trigger synchronous routes, asynchronous database queries with <code>await</code>, concurrent <code>Promise.all</code> requests, and fail-safe error handlers:
+      </p>
+
+      <div class="sim-container">
+        <!-- Controls Bar -->
+        <div class="sim-controls" style="flex-wrap: wrap; gap: 0.6rem;">
+          <button id="bootBtn" class="btn btn-primary" onclick="bootServer()">1. 🚀 Start Node Server (node server.js)</button>
+          <button id="hitSync" class="btn btn-secondary" onclick="runScenario('sync')" disabled>2. ⚡ Fast Sync: GET /api/health</button>
+          <button id="hitAsyncDb" class="btn btn-secondary" onclick="runScenario('asyncdb')" disabled>3. ⏳ Async DB: GET /api/users</button>
+          <button id="hitParallel" class="btn btn-secondary" onclick="runScenario('parallel')" disabled>4. 🚀 Parallel: GET /api/dashboard</button>
+          <button id="hitError" class="btn btn-secondary" onclick="runScenario('error')" disabled>5. 🛡️ Try/Catch: POST /api/orders</button>
+          <button id="hitBug" class="btn btn-secondary" onclick="runScenario('bug')" disabled style="border-color: rgba(244,63,94,0.4); color: #fda4af;">6. 🐞 Bug Demo: Omit await</button>
+          <button class="btn btn-secondary" onclick="resetServer()">↺ Reset</button>
+          
+          <div style="margin-left: auto; display: flex; align-items: center; gap: 0.75rem;">
+            <span id="timingBadge" style="font-size: 0.78rem; font-family: var(--font-mono); color: var(--text-muted); background: rgba(255,255,255,0.05); padding: 4px 8px; border-radius: 4px;">
+              Latency: -- ms
+            </span>
+            <span id="portStatusBadge" style="font-size: 0.8rem; font-weight: 700; color: #ef4444; border: 1px solid rgba(239,68,68,0.3); padding: 4px 8px; border-radius: 4px;">
+              PORT 5000: CLOSED
+            </span>
+          </div>
+        </div>
+
+        <!-- 3-Cockpit Screens -->
+        <div style="display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 1rem; margin-top: 1.25rem;">
+          
+          <!-- Screen 1: VS Code Editor -->
+          <div class="screen-window">
+            <div class="window-header">
+              <div class="window-dots">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+              </div>
+              <span id="editorTabTitle">📝 VS Code - server.js</span>
+              <span style="color: var(--accent-indigo);">JavaScript</span>
+            </div>
+
+            <div style="background: #030712; padding: 0.7rem; font-family: var(--font-mono); font-size: 0.73rem; color: #cbd5e1; flex: 1; min-height: 330px; max-height: 380px; overflow-y: auto; line-height: 1.65;">
+              <div id="l1" class="code-line"><span class="line-num">1</span><span><span style="color: #f43f5e;">const</span> express = <span style="color: #38bdf8;">require</span>(<span style="color: #10b981;">'express'</span>);</span></div>
+              <div id="l2" class="code-line"><span class="line-num">2</span><span><span style="color: #f43f5e;">const</span> app = <span style="color: #6366f1;">express</span>();</span></div>
+              <div id="l3" class="code-line"><span class="line-num">3</span><span>app.<span style="color: #38bdf8;">use</span>(express.<span style="color: #6366f1;">json</span>()); <span style="color: #64748b;">// Parses JSON payload</span></span></div>
+              <div id="l4" class="code-line"><span class="line-num">4</span><span></span></div>
+              <div id="l5" class="code-line"><span class="line-num">5</span><span><span style="color: #64748b;">// [Sync] Fast memory response (~2ms)</span></span></div>
+              <div id="l6" class="code-line"><span class="line-num">6</span><span>app.<span style="color: #38bdf8;">get</span>(<span style="color: #10b981;">'/api/health'</span>, (req, res) => {</span></div>
+              <div id="l7" class="code-line"><span class="line-num">7</span><span>&nbsp;&nbsp;res.<span style="color: #38bdf8;">json</span>({ status: <span style="color: #10b981;">'ok'</span>, uptime: process.uptime() });</span></div>
+              <div id="l8" class="code-line"><span class="line-num">8</span><span>});</span></div>
+              <div id="l9" class="code-line"><span class="line-num">9</span><span></span></div>
+              <div id="l10" class="code-line"><span class="line-num">10</span><span><span style="color: #64748b;">// [Async 1] Database query with await (~300ms)</span></span></div>
+              <div id="l11" class="code-line"><span class="line-num">11</span><span>app.<span style="color: #38bdf8;">get</span>(<span style="color: #10b981;">'/api/users'</span>, <span style="color: #f43f5e;">async</span> (req, res) => {</span></div>
+              <div id="l12" class="code-line"><span class="line-num">12</span><span>&nbsp;&nbsp;<span style="color: #f43f5e;">try</span> {</span></div>
+              <div id="l13" class="code-line"><span class="line-num">13</span><span>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: #f43f5e;">const</span> users = <span style="color: #f59e0b; font-weight:700;">await</span> db.users.<span style="color: #38bdf8;">find</span>(); <span style="color: #64748b;">// ⏸️ Pauses here</span></span></div>
+              <div id="l14" class="code-line"><span class="line-num">14</span><span>&nbsp;&nbsp;&nbsp;&nbsp;res.<span style="color: #38bdf8;">status</span>(200).<span style="color: #38bdf8;">json</span>({ count: users.length, users });</span></div>
+              <div id="l15" class="code-line"><span class="line-num">15</span><span>&nbsp;&nbsp;} <span style="color: #f43f5e;">catch</span> (err) {</span></div>
+              <div id="l16" class="code-line"><span class="line-num">16</span><span>&nbsp;&nbsp;&nbsp;&nbsp;res.<span style="color: #38bdf8;">status</span>(500).<span style="color: #38bdf8;">json</span>({ error: <span style="color: #10b981;">'DB Error'</span> });</span></div>
+              <div id="l17" class="code-line"><span class="line-num">17</span><span>&nbsp;&nbsp;}</span></div>
+              <div id="l18" class="code-line"><span class="line-num">18</span><span>});</span></div>
+              <div id="l19" class="code-line"><span class="line-num">19</span><span></span></div>
+              <div id="l20" class="code-line"><span class="line-num">20</span><span><span style="color: #64748b;">// [Async 2] Concurrent parallel tasks via Promise.all</span></span></div>
+              <div id="l21" class="code-line"><span class="line-num">21</span><span>app.<span style="color: #38bdf8;">get</span>(<span style="color: #10b981;">'/api/dashboard'</span>, <span style="color: #f43f5e;">async</span> (req, res) => {</span></div>
+              <div id="l22" class="code-line"><span class="line-num">22</span><span>&nbsp;&nbsp;<span style="color: #f43f5e;">const</span> [stats, logs] = <span style="color: #f59e0b; font-weight:700;">await</span> Promise.<span style="color: #38bdf8;">all</span>([</span></div>
+              <div id="l23" class="code-line"><span class="line-num">23</span><span>&nbsp;&nbsp;&nbsp;&nbsp;getStats(), getLogs() <span style="color: #64748b;">// 🚀 Run simultaneously</span></span></div>
+              <div id="l24" class="code-line"><span class="line-num">24</span><span>&nbsp;&nbsp;]);</span></div>
+              <div id="l25" class="code-line"><span class="line-num">25</span><span>&nbsp;&nbsp;res.<span style="color: #38bdf8;">json</span>({ stats, logs });</span></div>
+              <div id="l26" class="code-line"><span class="line-num">26</span><span>});</span></div>
+              <div id="l27" class="code-line"><span class="line-num">27</span><span></span></div>
+              <div id="l28" class="code-line"><span class="line-num">28</span><span><span style="color: #64748b;">// [Listener] Opens doorway on port 5000</span></span></div>
+              <div id="l29" class="code-line"><span class="line-num">29</span><span>app.<span style="color: #38bdf8;">listen</span>(5000, () => console.<span style="color: #38bdf8;">log</span>(<span style="color: #10b981;">'Ready'</span>));</span></div>
+            </div>
+          </div>
+
+          <!-- Screen 2: Terminal Console -->
+          <div class="screen-window">
+            <div class="window-header">
+              <div class="window-dots">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+              </div>
+              <span>⚙️ Node Process Terminal</span>
+              <span>v20.11</span>
+            </div>
+
+            <div id="termLog" style="background: #030712; padding: 0.8rem; font-family: var(--font-mono); font-size: 0.73rem; color: #94a3b8; flex: 1; min-height: 330px; max-height: 380px; line-height: 1.6; overflow-y: auto;">
+              $ node server.js<br>
+              <span style="color: var(--text-faint);">[Server is offline. Click "1. Start Node Server" to boot]</span>
+            </div>
+          </div>
+
+          <!-- Screen 3: Client Response -->
+          <div class="screen-window">
+            <div class="window-header">
+              <div class="window-dots">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+              </div>
+              <span>📡 Client / Browser Inspector</span>
+              <span id="resStatusBadge" style="color: var(--text-faint);">-</span>
+            </div>
+
+            <div style="background: #060911; padding: 0.8rem; font-family: var(--font-mono); font-size: 0.74rem; color: #cbd5e1; flex: 1; min-height: 330px; max-height: 380px; display: flex; flex-direction: column;">
+              <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-faint); margin-bottom: 0.3rem;">
+                <span>RESPONSE PAYLOAD (JSON)</span>
+                <span id="resHeadersBadge">Content-Type: application/json</span>
+              </div>
+              <div id="clientRes" style="background: #030712; border: 1px solid var(--border-color); border-radius: 6px; padding: 0.8rem; flex: 1; color: #38bdf8; overflow-y: auto; white-space: pre-wrap;">
+// Click a test route above to inspect response body...
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Lab 2: Node.js Event Loop & Async Request Lifecycle -->
+    <div class="section-block">
+      <h2>🔄 The Node.js Event Loop: What Actually Happens During an `await`?</h2>
+      <p style="color: var(--text-muted); margin-bottom: 1rem;">
+        Click the step button to follow an asynchronous database query through the 6 core stages of the Node runtime:
+      </p>
+
+      <div class="sim-container" style="padding: 1.25rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+          <div style="font-size: 0.85rem; font-weight: 700; color: #fff;">
+            ACTIVE STAGE: <span id="pipelineStageText" style="color: var(--accent-cyan);">1. Request Received</span>
+          </div>
+          <button id="stepPipelineBtn" class="btn btn-primary" onclick="stepPipeline()" style="font-size: 0.8rem; padding: 0.35rem 0.9rem;">
+            Next Stage (Step 1/6) →
+          </button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem;">
+          
+          <div id="stage1" class="pipeline-stage-box active-stage">
+            <div style="font-size: 1.1rem; margin-bottom: 0.3rem;">📥</div>
+            <div style="font-weight: 700; font-size: 0.78rem; color: #fff;">1. Call Stack</div>
+            <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.3rem;">
+              Request hits <code>app.get</code>. Main thread begins executing.
+            </div>
+          </div>
+
+          <div id="stage2" class="pipeline-stage-box">
+            <div style="font-size: 1.1rem; margin-bottom: 0.3rem;">⏸️</div>
+            <div style="font-weight: 700; font-size: 0.78rem; color: #fff;">2. Await Hit</div>
+            <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.3rem;">
+              Hits <code>await db.find()</code>. Function execution freezes.
+            </div>
+          </div>
+
+          <div id="stage3" class="pipeline-stage-box">
+            <div style="font-size: 1.1rem; margin-bottom: 0.3rem;">🧵</div>
+            <div style="font-weight: 700; font-size: 0.78rem; color: #fff;">3. libuv Worker</div>
+            <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.3rem;">
+              I/O task offloaded! Call stack is cleared for other users!
+            </div>
+          </div>
+
+          <div id="stage4" class="pipeline-stage-box">
+            <div style="font-size: 1.1rem; margin-bottom: 0.3rem;">🛎️</div>
+            <div style="font-weight: 700; font-size: 0.78rem; color: #fff;">4. Microtask Queue</div>
+            <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.3rem;">
+              DB returns records! Promise resolves & queues resume callback.
+            </div>
+          </div>
+
+          <div id="stage5" class="pipeline-stage-box">
+            <div style="font-size: 1.1rem; margin-bottom: 0.3rem;">🔄</div>
+            <div style="font-weight: 700; font-size: 0.78rem; color: #fff;">5. Event Loop Tick</div>
+            <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.3rem;">
+              Event Loop pushes callback back into Call Stack to resume.
+            </div>
+          </div>
+
+          <div id="stage6" class="pipeline-stage-box">
+            <div style="font-size: 1.1rem; margin-bottom: 0.3rem;">📤</div>
+            <div style="font-weight: 700; font-size: 0.78rem; color: #fff;">6. Response Sent</div>
+            <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.3rem;">
+              <code>res.status(200).json()</code> delivers data to client.
+            </div>
+          </div>
+
+        </div>
+
+        <div id="stageExplanation" style="margin-top: 1rem; background: rgba(0,0,0,0.3); border-left: 3px solid var(--accent-cyan); padding: 0.8rem 1rem; border-radius: 0 8px 8px 0; font-size: 0.84rem; color: #cbd5e1; line-height: 1.5;">
+          <strong>Stage 1 (Call Stack):</strong> A client sends <code>GET /api/users</code> over HTTP port 5000. Node's single execution thread picks up the request and begins running line 11.
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Lab 3: Code Comparison Matrix -->
+    <div class="section-block">
+      <h2>⚖️ Code Comparison: Sync Blocking vs. Broken Async vs. Production Pro</h2>
+      <p style="color: var(--text-muted); margin-bottom: 1rem;">
+        Switch between patterns to see why asynchronous code with proper error handling is mandatory in Node.js:
+      </p>
+
+      <div class="sim-container" style="padding: 1.25rem;">
+        <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
+          <button id="cmpTab1" class="code-tab-btn active" onclick="switchCmpTab(1)">❌ 1. Synchronous Blocking</button>
+          <button id="cmpTab2" class="code-tab-btn" onclick="switchCmpTab(2)">⚠️ 2. Broken Async (Missing await & try/catch)</button>
+          <button id="cmpTab3" class="code-tab-btn" onclick="switchCmpTab(3)">✅ 3. Production Master Pattern</button>
+        </div>
+
+        <div id="cmpContent" style="background: #030712; border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; font-family: var(--font-mono); font-size: 0.82rem; color: #e2e8f0; line-height: 1.65;">
+          <!-- Dynamically populated -->
+        </div>
+
+        <div id="cmpNote" style="margin-top: 0.8rem; font-size: 0.82rem; color: var(--text-muted);">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Mermaid Architecture: Lifecycle Sequence -->
+    <div class="section-block">
+      <h2>📐 The Express Async Request-Response Lifecycle</h2>
+      <div class="diagram-box" data-title="📐 The Express Async Request-Response Lifecycle">
+        <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    actor Client as Browser / Postman
+    participant Port as Port 5000 Listener
+    participant Middle as express.json()
+    participant Handler as Async Route Handler
+    participant Engine as Event Loop & libuv
+    participant DB as MongoDB / Cloud Database
+
+    Client->>Port: 1. POST http://localhost:5000/api/orders
+    Port->>Middle: 2. Raw HTTP byte stream
+    Note over Middle: Parses incoming JSON payload into req.body
+    Middle->>Handler: 3. Hands clean (req, res) objects
+    Note over Handler: Handler hits: await db.orders.create(...)
+    Handler->>Engine: 4. Hands off I/O query to background worker
+    Note over Engine: Call Stack is CLEARED! Main thread serves other users!
+    Engine->>DB: 5. Network query sent to MongoDB
+    DB-->>Engine: 6. Returns created document (140ms)
+    Engine->>Handler: 7. Promise resolves! Handler RESUMES execution
+    Handler-->>Client: 8. HTTP 201 Created + JSON { orderId: 9021 }
+        </pre>
+      </div>
+    </div>
+
+    <!-- Mermaid Architecture 2: Sequential vs Parallel -->
+    <div class="section-block">
+      <h2>⚡ Sequential Waterfall vs. Parallel `Promise.all` Execution</h2>
+      <p style="color: var(--text-muted); margin-bottom: 1rem;">
+        Notice how <code>Promise.all</code> cuts total response latency in half when queries do not depend on each other:
+      </p>
+
+      <!-- Live Execution Race Lab -->
+      <div class="timeline-race-card" style="background: #0b0f19; border: 1px solid rgba(99, 102, 241, 0.25); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
+          <div>
+            <span style="font-size: 0.75rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; letter-spacing: 0.05em;">Live Latency Benchmarking Lab</span>
+            <h3 style="font-size: 1.05rem; color: #fff; margin-top: 0.2rem;">Sequential Waterfall vs. Parallel Execution Race</h3>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <button id="racePlayBtn" class="btn btn-primary" onclick="runLatencyRace()" style="padding: 0.45rem 1rem; font-size: 0.82rem; font-weight: 700;">
+              ▶ Play Execution Race
+            </button>
+            <button class="btn btn-secondary" onclick="resetLatencyRace()" style="padding: 0.45rem 0.8rem; font-size: 0.82rem;">
+              ↺ Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Timer Scrubber Header -->
+        <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 0.35rem; padding: 0 0.25rem;">
+          <span>0ms (Start)</span>
+          <span>100ms</span>
+          <span style="color: var(--accent-emerald); font-weight: 700;">200ms (Promise.all Done)</span>
+          <span>300ms</span>
+          <span style="color: var(--accent-rose); font-weight: 700;">400ms (Waterfall Done)</span>
+        </div>
+
+        <!-- Lane 1: Waterfall -->
+        <div class="race-lane" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 8px; padding: 0.9rem; margin-bottom: 0.8rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <span style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;">1. SEQUENTIAL WATERFALL</span>
+              <span style="font-size: 0.82rem; color: #e2e8f0; font-family: var(--font-mono);">await getUser(); await getOrders();</span>
+            </div>
+            <span id="wfStatusBadge" style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">Ready</span>
+          </div>
+
+          <!-- Progress track -->
+          <div style="background: #030712; height: 32px; border-radius: 6px; overflow: hidden; position: relative; display: flex;">
+            <div id="wfBar1" style="height: 100%; width: 0%; max-width: 50%; background: linear-gradient(90deg, #3b82f6, #6366f1); display: flex; align-items: center; padding-left: 0.5rem; font-size: 0.72rem; font-weight: 700; color: #fff; white-space: nowrap; transition: width 0.05s linear;">
+              <span id="wfBar1Text" style="display: none;">Task 1: getUser() (200ms)</span>
+            </div>
+            <div id="wfBar2" style="height: 100%; width: 0%; max-width: 50%; background: linear-gradient(90deg, #f59e0b, #ef4444); display: flex; align-items: center; padding-left: 0.5rem; font-size: 0.72rem; font-weight: 700; color: #fff; white-space: nowrap; transition: width 0.05s linear;">
+              <span id="wfBar2Text" style="display: none;">Task 2: getOrders() (200ms)</span>
+            </div>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-top: 0.35rem; font-size: 0.72rem; color: #94a3b8; flex-wrap: wrap;">
+            <span>⚠️ Task 2 is blocked and waiting until Task 1 completely finishes!</span>
+            <strong id="wfLatencyText" style="color: #fca5a5; font-family: var(--font-mono);">Total Latency: 400ms</strong>
+          </div>
+        </div>
+
+        <!-- Lane 2: Promise.all -->
+        <div class="race-lane" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 8px; padding: 0.9rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <span style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.35); color: #86efac; font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;">2. PARALLEL PROMISE.ALL</span>
+              <span style="font-size: 0.82rem; color: #e2e8f0; font-family: var(--font-mono);">await Promise.all([getUser(), getOrders()])</span>
+            </div>
+            <span id="paStatusBadge" style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">Ready</span>
+          </div>
+
+          <!-- Progress track -->
+          <div style="background: #030712; height: 32px; border-radius: 6px; overflow: hidden; position: relative; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 3px 0;">
+            <div id="paBar1" style="height: 12px; width: 0%; max-width: 50%; background: linear-gradient(90deg, #10b981, #06b6d4); display: flex; align-items: center; padding-left: 0.4rem; font-size: 0.65rem; font-weight: 700; color: #fff; white-space: nowrap; border-radius: 3px; transition: width 0.05s linear;">
+            </div>
+            <div id="paBar2" style="height: 12px; width: 0%; max-width: 50%; background: linear-gradient(90deg, #06b6d4, #3b82f6); display: flex; align-items: center; padding-left: 0.4rem; font-size: 0.65rem; font-weight: 700; color: #fff; white-space: nowrap; border-radius: 3px; transition: width 0.05s linear;">
+            </div>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-top: 0.35rem; font-size: 0.72rem; color: #94a3b8; flex-wrap: wrap;">
+            <span>⚡ Both independent queries execute simultaneously across background threads!</span>
+            <strong id="paLatencyText" style="color: #86efac; font-family: var(--font-mono);">Total Latency: 200ms (50% Latency Saved!)</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mermaid Architecture Diagram -->
+      <div class="diagram-box" data-title="⚡ Sequential Waterfall vs. Parallel Promise.all Execution">
+        <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    actor Handler as Express Route Handler
+    participant DB1 as Database (User Profile)
+    participant DB2 as Database (Order History)
+
+    rect rgba(239, 68, 68, 0.08)
+    Note over Handler,DB2: ❌ SLOW: Sequential Waterfall (Total Latency: 400ms)
+    Handler->>DB1: 1. await fetchUserProfile(id) [Pauses Handler]
+    DB1-->>Handler: Resolves user profile (+200ms)
+    Handler->>DB2: 2. await fetchUserOrders(id) [Pauses Handler]
+    DB2-->>Handler: Resolves order history (+200ms)
+    Note over Handler: Total Request Latency: 200ms + 200ms = 400ms
+    end
+
+    rect rgba(16, 185, 129, 0.08)
+    Note over Handler,DB2: ⚡ FAST: Concurrent with Promise.all (Total Latency: 200ms - 2x Faster!)
+    par Dispatched Simultaneously in Parallel
+        Handler->>DB1: 1. Dispatches fetchUserProfile(id)
+    and
+        Handler->>DB2: 2. Dispatches fetchUserOrders(id)
+    end
+    DB1-->>Handler: Profile resolved! (200ms)
+    DB2-->>Handler: Orders resolved! (200ms)
+    Note over Handler: Both resolve in parallel! Total Request Latency = 200ms
+    end
+        </pre>
+      </div>
+    </div>
+
+    <!-- File Anatomy -->
+    <div class="section-block">
+      <h2>📂 Today's File Anatomy</h2>
+      <div class="file-tree">
+        my-backend/<br>
+        ├── <span class="highlight">server.js</span> <span class="desc">← Main entry point: initializes Express, mounts routes, starts port listener</span><br>
+        ├── <span>.env</span> <span class="desc">← Environment secrets (PORT=5000, MONGO_URI) - NEVER commit to GitHub!</span><br>
+        ├── <span>.gitignore</span> <span class="desc">← Ensures node_modules and .env stay private</span><br>
+        ├── <span>package.json</span> <span class="desc">← Defines project dependencies (express) and scripts ("start": "node server.js")</span><br>
+        └── <span>node_modules/</span> <span class="desc">← Express framework binaries and dependencies</span>
+      </div>
+    </div>
+
+    <!-- Copyable Prompt Card with Multiple Recipes -->
+    <div class="section-block">
+      <h2>🤖 Copyable AI Prompt Recipes for Backend Development</h2>
+      <p style="color: var(--text-muted); margin-bottom: 1rem;">
+        Select a prompt recipe tailored for real-world backend tasks:
+      </p>
+
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 0.8rem;">
+        <button id="pTab1" class="code-tab-btn active" onclick="switchPromptTab(1)">Prompt 1: Express Server Boilerplate</button>
+        <button id="pTab2" class="code-tab-btn" onclick="switchPromptTab(2)">Prompt 2: Async External API with Try/Catch</button>
+        <button id="pTab3" class="code-tab-btn" onclick="switchPromptTab(3)">Prompt 3: Debugging Async Hanging Request</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-header">
+          <span id="promptCardTitle">Prompt 1: Express Server Boilerplate</span>
+          <button class="copy-btn" onclick="copyCurrentPrompt()">Copy Prompt</button>
+        </div>
+        <div class="prompt-body" id="activePromptText" style="white-space: pre-wrap;">I am building a Node.js backend using Express for a MERN stack application.
+Please write a clean, production-ready `server.js` file using Express.
+
+Requirements:
+1. Configure PORT using `process.env.PORT || 5000`.
+2. Include global middleware:
+   - `express.json()` for parsing incoming JSON bodies.
+   - A custom console logger middleware printing `[METHOD] URL - timestamp`.
+3. Create an async health route:
+   - `GET /api/health`: Returns server status, system uptime, and memory usage.
+4. Create an async mock data route:
+   - `GET /api/products`: Simulates a 200ms database delay using `setTimeout` inside a Promise, then returns a list of 3 products.
+5. Wrap all async handlers in bulletproof `try/catch` blocks returning 500 on errors.
+6. Start the server with `app.listen` and log a clean startup banner.</div>
+      </div>
+    </div>
+
+    <!-- Filterable Vocabulary & Critical Terminologies Deck -->
+    <div class="section-block">
+      <h2>📖 Lesson Vocabulary & Core Terminologies</h2>
+      <p style="color: var(--text-muted); margin-bottom: 1rem;">
+        Filter through 16 foundational backend terminologies with plain-English definitions and real-world analogies:
+      </p>
+
+      <!-- Category Filter Pills -->
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.25rem;">
+        <button class="filter-btn active" onclick="filterVocab('all', this)">All (16)</button>
+        <button class="filter-btn" onclick="filterVocab('node', this)">Core Node.js (3)</button>
+        <button class="filter-btn" onclick="filterVocab('express', this)">Express & Server (5)</button>
+        <button class="filter-btn" onclick="filterVocab('async', this)">Async & Event Loop (5)</button>
+        <button class="filter-btn" onclick="filterVocab('http', this)">HTTP & Networking (3)</button>
+      </div>
+
+      <div id="vocabGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem;">
+        <!-- Card 1 -->
+        <div class="term-card" data-cat="node">
+          <span class="term-badge badge-node">Core Node.js</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">Node.js</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            A JavaScript runtime built on Chrome's V8 engine that enables running JavaScript directly on computers and servers outside the browser.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> Taking an airplane engine out of a jet (Chrome) and bolting it to a high-speed locomotive (Server).
+          </div>
+          <div class="code-pill">terminal$ node server.js</div>
+        </div>
+
+        <!-- Card 2 -->
+        <div class="term-card" data-cat="node">
+          <span class="term-badge badge-node">Core Node.js</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">V8 Engine</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            Google Chrome's high-speed C++ engine that parses and compiles human-readable JavaScript code directly into machine CPU instructions.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> The precision gearbox and cylinders turning raw fuel (code) into kinetic motion.
+          </div>
+          <div class="code-pill">C++ Under the Hood of Chrome & Node</div>
+        </div>
+
+        <!-- Card 3 -->
+        <div class="term-card" data-cat="node">
+          <span class="term-badge badge-node">Core Node.js</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">Nodemon</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            A developer CLI utility that watches your backend files for edits and automatically restarts the Node server upon saving.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> A stage assistant who instantly resets the stage props the moment the director yells "Cut!".
+          </div>
+          <div class="code-pill">npx nodemon server.js</div>
+        </div>
+
+        <!-- Card 4 -->
+        <div class="term-card" data-cat="express">
+          <span class="term-badge badge-express">Express & Server</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">Express.js</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            A minimalist, highly flexible web application framework for Node.js that provides simple routing, middleware pipelines, and HTTP request handling.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> The airport air traffic control tower directing incoming flights to specific gates.
+          </div>
+          <div class="code-pill">const app = express();</div>
+        </div>
+
+        <!-- Card 5 -->
+        <div class="term-card" data-cat="express">
+          <span class="term-badge badge-express">Express & Server</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">Port</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            A numbered software doorway (e.g. 5000, 3000, 5173) on your operating system where a specific application listens for incoming internet packets.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> The apartment number on a giant residential building. The IP is the street; the Port is the door.
+          </div>
+          <div class="code-pill">app.listen(5000, () => ...);</div>
+        </div>
+
+        <!-- Card 6 -->
+        <div class="term-card" data-cat="express">
+          <span class="term-badge badge-express">Express & Server</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">Request (`req`)</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            The object provided by Express containing everything the client sent: URL params, query filters, HTTP headers, and request body payload.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> The customer's order slip handed across the counter with all customizations listed.
+          </div>
+          <div class="code-pill">const { email, password } = req.body;</div>
+        </div>
+
+        <!-- Card 7 -->
+        <div class="term-card" data-cat="express">
+          <span class="term-badge badge-express">Express & Server</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">Response (`res`)</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            The object provided by Express used to craft and send the reply back to the caller: setting status codes and delivering JSON data.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> The waiter carrying the covered silver food tray back to the dining table.
+          </div>
+          <div class="code-pill">res.status(200).json({ success: true });</div>
+        </div>
+
+        <!-- Card 8 -->
+        <div class="term-card" data-cat="express">
+          <span class="term-badge badge-express">Express & Server</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">Middleware & `express.json()`</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            Pipeline helper functions that intercept incoming requests before reaching route handlers. <code>express.json()</code> parses raw text streams into JavaScript objects.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> The airport baggage scanner translating bags and cargo into verified luggage tags.
+          </div>
+          <div class="code-pill">app.use(express.json());</div>
+        </div>
+
+        <!-- Card 9 -->
+        <div class="term-card" data-cat="async">
+          <span class="term-badge badge-async">Async & Event Loop</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">The Event Loop</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            The central coordinator in Node.js that checks if asynchronous background jobs (I/O, database, network) have completed and schedules their callbacks on the Call Stack.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> The restaurant manager continuously glancing at the kitchen order bell to notify the waiter.
+          </div>
+          <div class="code-pill">Coordinates Call Stack & Microtask Queue</div>
+        </div>
+
+        <!-- Card 10 -->
+        <div class="term-card" data-cat="async">
+          <span class="term-badge badge-async">Async & Event Loop</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">Non-Blocking I/O</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            An architecture where slow input/output tasks run in the background without freezing the single execution thread, allowing thousands of simultaneous requests.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> Taking a buzzer at a fast-casual restaurant instead of waiting in line at the kitchen door.
+          </div>
+          <div class="code-pill">const data = await db.collection.find();</div>
+        </div>
+
+        <!-- Card 11 -->
+        <div class="term-card" data-cat="async">
+          <span class="term-badge badge-async">Async & Event Loop</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">`async` & `await`</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            Keywords that allow asynchronous, promise-based code to be read and written sequentially, pausing function execution cleanly without halting the server.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> Putting a bookmark in a book while ordering pizza, then resuming reading when the doorbell rings.
+          </div>
+          <div class="code-pill">const user = await User.findById(id);</div>
+        </div>
+
+        <!-- Card 12 -->
+        <div class="term-card" data-cat="async">
+          <span class="term-badge badge-async">Async & Event Loop</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">`Promise.all`</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            A concurrency method that executes multiple independent async tasks in parallel and waits for all of them to settle, cutting total execution time dramatically.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> Dispatching two delivery couriers at the same time instead of waiting for one to return before sending the second.
+          </div>
+          <div class="code-pill">const [u, o] = await Promise.all([getU(), getO()]);</div>
+        </div>
+
+        <!-- Card 13 -->
+        <div class="term-card" data-cat="async">
+          <span class="term-badge badge-async">Async & Event Loop</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">`try ... catch` Error Shield</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            A defensive programming construct that catches unexpected Promise rejections or exceptions, preventing fatal UnhandledPromiseRejection crashes.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> The circus acrobat safety net that catches falls before anyone hits the floor.
+          </div>
+          <div class="code-pill">try { await op(); } catch (err) { res.status(500); }</div>
+        </div>
+
+        <!-- Card 14 -->
+        <div class="term-card" data-cat="http">
+          <span class="term-badge badge-http">HTTP & Networking</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">HTTP Status Codes</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            Standardized 3-digit status replies: 2xx (Success), 4xx (Client fault / validation failure), 5xx (Server crashed or database unreachable).
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> Traffic signals: Green = Go (200), Yellow/Red Flag = Driver Mistake (400/404), Road Collapsed = Bridge Out (500).
+          </div>
+          <div class="code-pill">res.status(201).json(...); res.status(400);</div>
+        </div>
+
+        <!-- Card 15 -->
+        <div class="term-card" data-cat="http">
+          <span class="term-badge badge-http">HTTP & Networking</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">HTTP Headers</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            Metadata key-value pairs exchanged in requests and responses describing content type, authorization tokens, encoding, and caching policies.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> The postal envelope sticker showing postage paid, return address, and "Fragile / Glass" labels.
+          </div>
+          <div class="code-pill">Content-Type: application/json</div>
+        </div>
+
+        <!-- Card 16 -->
+        <div class="term-card" data-cat="http">
+          <span class="term-badge badge-http">HTTP & Networking</span>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.95rem;">Payload / Request Body</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            The actual JSON data parcel packed inside a POST, PUT, or PATCH request traveling across the wire from browser to server.
+          </div>
+          <div class="analogy-box">
+            <strong>Analogy:</strong> The gift packed inside the cardboard parcel box.
+          </div>
+          <div class="code-pill">req.body = { title: "Buy Milk", price: 3.50 }</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- The Non-Negotiable Key Takeaways -->
+    <div class="section-block">
+      <h2>✅ The Non-Negotiable Key Takeaways</h2>
+      <ul class="takeaways-list">
+        <li class="takeaway-item">
+          <span class="takeaway-icon">✔</span>
+          <div>
+            <strong>Why Node.js Needs `await`:</strong> Node.js runs on a single main thread. Slow operations (disk, database, network) must be awaited so they are offloaded to background workers, freeing the server to handle thousands of other users without freezing.
+          </div>
+        </li>
+        <li class="takeaway-item">
+          <span class="takeaway-icon">✔</span>
+          <div>
+            <strong>The Missing `await` Trap:</strong> If you omit `await` before a database query or external fetch, you get an unresolved <code>Promise { &lt;pending&gt; }</code> instead of data. Express will send an empty object <code>{}</code> to the client!
+          </div>
+        </li>
+        <li class="takeaway-item">
+          <span class="takeaway-icon">✔</span>
+          <div>
+            <strong>Bulletproof `try/catch` Shield:</strong> An uncaught rejection inside an async route handler can crash your Node process or hang the user's browser forever. Always wrap async operations in <code>try/catch</code> and return status 500 on failure.
+          </div>
+        </li>
+        <li class="takeaway-item">
+          <span class="takeaway-icon">✔</span>
+          <div>
+            <strong>The Mandatory `express.json()`:</strong> Express does not parse JSON by default. Without <code>app.use(express.json())</code>, <code>req.body</code> will be <code>undefined</code> and your API cannot read incoming form submissions.
+          </div>
+        </li>
+        <li class="takeaway-item">
+          <span class="takeaway-icon">✔</span>
+          <div>
+            <strong>Speed with `Promise.all`:</strong> When querying two independent resources (e.g. User Profile and User Orders), running them concurrently with <code>Promise.all</code> cuts total latency in half compared to a sequential waterfall.
+          </div>
+        </li>
+      </ul>
+    </div>
+
+  </div>
+
+  <script>
+    let isServerUp = false;
+    let currentPipelineStage = 1;
+
+    // Prompt templates
+    const prompts = {
+      1: {
+        title: "Prompt 1: Express Server Boilerplate",
+        body: `I am building a Node.js backend using Express for a MERN stack application.
+Please write a clean, production-ready \`server.js\` file using Express.
+
+Requirements:
+1. Configure PORT using \`process.env.PORT || 5000\`.
+2. Include global middleware:
+   - \`express.json()\` for parsing incoming JSON bodies.
+   - A custom console logger middleware printing \`[METHOD] URL - timestamp\`.
+3. Create an async health route:
+   - \`GET /api/health\`: Returns server status, system uptime, and memory usage.
+4. Create an async mock data route:
+   - \`GET /api/products\`: Simulates a 200ms database delay using \`setTimeout\` inside a Promise, then returns a list of 3 products.
+5. Wrap all async handlers in bulletproof \`try/catch\` blocks returning 500 on errors.
+6. Start the server with \`app.listen\` and log a clean startup banner.`
+      },
+      2: {
+        title: "Prompt 2: Async External API with Try/Catch",
+        body: `Write an Express route handler in JavaScript for \`GET /api/convert-currency\`.
+Requirements:
+- Takes query params: \`from\`, \`to\`, \`amount\`.
+- Validates that all 3 params are provided; if not, return 400 Bad Request with an explanation.
+- Asynchronously calls an external exchange rate API using \`fetch\` with \`await\`.
+- Wraps the call in \`try/catch\`. If the external API fails, returns status 502 Bad Gateway.
+- Returns formatted JSON with the converted total and current rate.`
+      },
+      3: {
+        title: "Prompt 3: Debugging Async Hanging Request",
+        body: `Here is my Express route handler:
+\`\`\`javascript
+app.post('/api/checkout', async (req, res) => {
+  const charge = stripe.charges.create({
+    amount: req.body.amount,
+    currency: 'usd'
+  });
+  res.json({ success: true, charge });
+});
+\`\`\`
+Please review this code for:
+1. Why is \`charge\` returning an empty object or pending Promise?
+2. What will happen if Stripe rejects the credit card?
+3. Rewrite this with proper \`async/await\`, \`try/catch\`, and correct HTTP status codes.`
+      }
+    };
+
+    function switchPromptTab(num) {
+      for (let i = 1; i <= 3; i++) {
+        document.getElementById('pTab' + i).classList.remove('active');
+      }
+      document.getElementById('pTab' + num).classList.add('active');
+      document.getElementById('promptCardTitle').innerText = prompts[num].title;
+      document.getElementById('activePromptText').innerText = prompts[num].body;
+    }
+
+    function copyCurrentPrompt() {
+      const text = document.getElementById('activePromptText').innerText;
+      navigator.clipboard.writeText(text);
+      alert('Prompt copied to clipboard!');
+    }
+
+    // Comparison Code tabs
+    const cmpData = {
+      1: {
+        code: `// ❌ SYNCHRONOUS BLOCKING (The Nightmare Pattern)
+app.get('/api/report', (req, res) => {
+  // fs.readFileSync blocks the SINGLE THREAD for 3000ms!
+  const hugeData = fs.readFileSync('/var/data/big_report.csv'); 
+  // ⚠️ NO OTHER USER on Earth can load a page while this runs!
+  res.send(hugeData);
+});`,
+        note: `<strong>Why it fails:</strong> Node.js is single-threaded. When you use synchronous I/O like <code>readFileSync</code>, the entire CPU is trapped. 100 other incoming users are completely frozen until this single file finishes reading.`
+      },
+      2: {
+        code: `// ⚠️ BROKEN ASYNC (The Junior Dev Pitfall)
+app.get('/api/users', (req, res) => {
+  // 1. Missing async and missing await!
+  const users = db.users.find(); 
+  // 2. users is Promise { <pending> }, NOT an array!
+  res.json(users); // Sends {} or [object Promise] to client!
+  // 3. If DB crashes, server crashes with UnhandledPromiseRejection!
+});`,
+        note: `<strong>Why it fails:</strong> The function does not wait for MongoDB to query the hard disk. Express executes <code>res.json()</code> immediately, returning an empty JSON object before the data ever arrives.`
+      },
+      3: {
+        code: `// ✅ PRODUCTION MASTER PATTERN (Async / Await + Try / Catch)
+app.get('/api/users', async (req, res) => {
+  try {
+    // 1. Await pauses handler; libuv queries DB in background
+    const users = await db.users.find(); 
+    // 2. Resumes seamlessly when array is ready
+    return res.status(200).json({ success: true, count: users.length, data: users });
+  } catch (err) {
+    // 3. Catch shields the server against network drops or DB timeouts
+    console.error('Database query failed:', err.message);
+    return res.status(500).json({ success: false, error: 'Database service unavailable' });
+  }
+});`,
+        note: `<strong>Why it succeeds:</strong> <code>await</code> offloads the query to the background so the main thread handles other users. The <code>try/catch</code> block guarantees that any database error returns a safe 500 response without crashing Node.`
+      }
+    };
+
+    function switchCmpTab(num) {
+      for (let i = 1; i <= 3; i++) {
+        document.getElementById('cmpTab' + i).classList.remove('active');
+      }
+      document.getElementById('cmpTab' + num).classList.add('active');
+      document.getElementById('cmpContent').innerHTML = cmpData[num].code.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      document.getElementById('cmpNote').innerHTML = cmpData[num].note;
+    }
+
+    // Vocabulary filtering
+    function filterVocab(cat, btn) {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const cards = document.querySelectorAll('.term-card');
+      cards.forEach(card => {
+        if (cat === 'all' || card.getAttribute('data-cat') === cat) {
+          card.style.display = 'flex';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    }
+
+    // Server boot & lifecycle
+    function resetServer() {
+      isServerUp = false;
+      document.getElementById('bootBtn').disabled = false;
+      document.getElementById('hitSync').disabled = true;
+      document.getElementById('hitAsyncDb').disabled = true;
+      document.getElementById('hitParallel').disabled = true;
+      document.getElementById('hitError').disabled = true;
+      document.getElementById('hitBug').disabled = true;
+      
+      const badge = document.getElementById('portStatusBadge');
+      badge.innerText = 'PORT 5000: CLOSED';
+      badge.style.color = '#ef4444';
+      badge.style.borderColor = 'rgba(239,68,68,0.3)';
+
+      document.getElementById('timingBadge').innerText = 'Latency: -- ms';
+      document.getElementById('termLog').innerHTML = `$ node server.js<br><span style="color: var(--text-faint);">[Server is offline. Click "1. Start Node Server" to boot]</span>`;
+      document.getElementById('clientRes').innerHTML = '// Click a test route above to inspect response body...';
+      document.getElementById('resStatusBadge').innerText = '-';
+      document.getElementById('resHeadersBadge').innerText = 'Content-Type: application/json';
+      clearLines();
+    }
+
+    function bootServer() {
+      isServerUp = true;
+      document.getElementById('bootBtn').disabled = true;
+      document.getElementById('hitSync').disabled = false;
+      document.getElementById('hitAsyncDb').disabled = false;
+      document.getElementById('hitParallel').disabled = false;
+      document.getElementById('hitError').disabled = false;
+      document.getElementById('hitBug').disabled = false;
+
+      highlightLine('l29');
+      const badge = document.getElementById('portStatusBadge');
+      badge.innerText = 'PORT 5000: LISTENING';
+      badge.style.color = '#10b981';
+      badge.style.borderColor = 'rgba(16,185,129,0.3)';
+
+      const term = document.getElementById('termLog');
+      term.innerHTML = `
+$ node server.js<br>
+<span style="color: #10b981;">[READY] Node.js v20.11 / Express v4.19 active</span><br>
+<span style="color: #38bdf8;">[LISTENER] Socket opened on 0.0.0.0:5000</span><br>
+<span style="color: #a5b4fc;">[EVENT LOOP] Non-blocking I/O worker pool initialized.</span>
+      `;
+    }
+
+    function clearLines() {
+      for (let i = 1; i <= 29; i++) {
+        const el = document.getElementById('l' + i);
+        if (el) {
+          el.classList.remove('active-line');
+          el.classList.remove('wait-line');
+        }
+      }
+    }
+
+    function highlightLine(id, isWait = false) {
+      clearLines();
+      const el = document.getElementById(id);
+      if (el) {
+        if (isWait) el.classList.add('wait-line');
+        else el.classList.add('active-line');
+      }
+    }
+
+    // Scenarios Runner
+    function runScenario(type) {
+      if (!isServerUp) return;
+
+      const term = document.getElementById('termLog');
+      const res = document.getElementById('clientRes');
+      const badge = document.getElementById('resStatusBadge');
+      const timing = document.getElementById('timingBadge');
+
+      if (type === 'sync') {
+        // Fast Synchronous Route
+        timing.innerText = 'Latency: ~2 ms';
+        highlightLine('l6');
+        setTimeout(() => highlightLine('l7'), 150);
+
+        term.innerHTML += `<br><span style="color: #10b981;">[GET] /api/health HTTP/1.1</span> - 200 OK (2ms)`;
+        badge.innerHTML = `<span style="color: #10b981; font-weight: 700;">200 OK</span>`;
+        res.innerHTML = `{\n  "status": "ok",\n  "uptime": 12.4,\n  "mode": "Synchronous Fast Return"\n}`;
+
+      } else if (type === 'asyncdb') {
+        // Async Database Query with await
+        timing.innerText = 'Latency: 320 ms (Awaiting DB)';
+        highlightLine('l11');
+        
+        setTimeout(() => {
+          highlightLine('l13', true); // wait line pulse
+          term.innerHTML += `<br><span style="color: #f59e0b;">[GET] /api/users HTTP/1.1</span> - Request enters Call Stack`;
+          term.innerHTML += `<br><span style="color: #38bdf8;">[EVENT LOOP] Offloading DB query to libuv worker... Call stack idle!</span>`;
+        }, 120);
+
+        setTimeout(() => {
+          highlightLine('l14');
+          timing.innerText = 'Latency: 320 ms (Done)';
+          term.innerHTML += `<br><span style="color: #10b981;">[PROMISE RESOLVED] 320ms -> Handled 2 users records - 200 OK</span>`;
+          badge.innerHTML = `<span style="color: #10b981; font-weight: 700;">200 OK</span>`;
+          res.innerHTML = `{\n  "count": 2,\n  "users": [\n    { "id": "u1", "name": "Sarah Connor", "role": "Admin" },\n    { "id": "u2", "name": "John Doe", "role": "Member" }\n  ],\n  "execution": "Asynchronous (await db.find)"\n}`;
+        }, 650);
+
+      } else if (type === 'parallel') {
+        // Concurrent Promise.all
+        timing.innerText = 'Latency: 220 ms (Promise.all)';
+        highlightLine('l21');
+        setTimeout(() => highlightLine('l22', true), 120);
+
+        term.innerHTML += `<br><span style="color: #38bdf8;">[GET] /api/dashboard HTTP/1.1</span> - Kicking off Promise.all([getStats, getLogs])`;
+        term.innerHTML += `<br><span style="color: #a5b4fc;">[CONCURRENT] Both queries running in parallel! Time = max(t1, t2) = ~220ms</span>`;
+
+        setTimeout(() => {
+          highlightLine('l25');
+          term.innerHTML += `<br><span style="color: #10b981;">[PROMISE.ALL RESOLVED] Dashboard assembled in 220ms - 200 OK</span>`;
+          badge.innerHTML = `<span style="color: #10b981; font-weight: 700;">200 OK</span>`;
+          res.innerHTML = `{\n  "stats": { "visitors": 1420, "revenue": 8940 },\n  "logs": [ "User login", "Invoice sent" ],\n  "parallelEfficiency": "50% faster than sequential waterfall"\n}`;
+        }, 550);
+
+      } else if (type === 'error') {
+        // Async Error Shield
+        timing.innerText = 'Latency: 180 ms (Failed gracefully)';
+        highlightLine('l15');
+        
+        term.innerHTML += `<br><span style="color: #f43f5e;">[POST] /api/orders HTTP/1.1</span> - Database connection dropped!`;
+        term.innerHTML += `<br><span style="color: #fda4af;">[TRY/CATCH SHIELD] Caught error safely! Process did NOT crash.</span>`;
+
+        setTimeout(() => {
+          highlightLine('l16');
+          badge.innerHTML = `<span style="color: #ef4444; font-weight: 700;">500 Internal Server Error</span>`;
+          res.innerHTML = `{\n  "success": false,\n  "error": "DB Error",\n  "shield": "try/catch prevented Node process shutdown"\n}`;
+        }, 300);
+
+      } else if (type === 'bug') {
+        // The Bug: Missing await
+        timing.innerText = 'Latency: 1 ms (Bug: Unresolved Promise)';
+        highlightLine('l11');
+
+        term.innerHTML += `<br><span style="color: #f43f5e;">⚠️ BUG DEMO: Developer forgot the 'await' keyword!</span>`;
+        term.innerHTML += `<br><span style="color: #fda4af;">Node sends response BEFORE MongoDB query resolves.</span>`;
+
+        setTimeout(() => {
+          badge.innerHTML = `<span style="color: #f59e0b; font-weight: 700;">200 OK (Buggy)</span>`;
+          res.innerHTML = `{\n  "count": undefined,\n  "users": {},\n  "warning": "Received [Promise <pending>] because await was omitted!"\n}`;
+        }, 200);
+      }
+    }
+
+    // Pipeline Stepper
+    const pipelineData = [
+      { stage: 1, title: "1. Call Stack (Request In)", text: "<strong>Stage 1 (Call Stack):</strong> A client sends <code>GET /api/users</code> over HTTP port 5000. Node's single execution thread picks up the request and begins running line 11." },
+      { stage: 2, title: "2. Await Hit (Execution Freezes)", text: "<strong>Stage 2 (Await Hit):</strong> Code reaches <code>await db.users.find()</code>. The async function pauses in place, preserving its local variables in memory." },
+      { stage: 3, title: "3. libuv Worker Pool (Offloaded)", text: "<strong>Stage 3 (libuv Offload):</strong> Node hands the slow database network query to background C++ threads. The main Call Stack is now completely empty to serve other users!" },
+      { stage: 4, title: "4. Microtask Queue (Resolved)", text: "<strong>Stage 4 (Microtask Queue):</strong> MongoDB finishes the search and returns raw data. The Promise resolves, and its continuation callback is pushed onto the Microtask Queue." },
+      { stage: 5, title: "5. Event Loop Tick (Pushed Back)", text: "<strong>Stage 5 (Event Loop Tick):</strong> The Event Loop checks if the Call Stack is empty. Since it's free, the Event Loop pulls the callback from the queue and pushes it onto the Call Stack!" },
+      { stage: 6, title: "6. Response Delivered (HTTP 200)", text: "<strong>Stage 6 (Response Sent):</strong> The function resumes right at line 14! <code>res.status(200).json(users)</code> packs the JSON data and transmits the HTTP reply back to the client." }
+    ];
+
+    function stepPipeline() {
+      currentPipelineStage = (currentPipelineStage % 6) + 1;
+      
+      for (let i = 1; i <= 6; i++) {
+        const box = document.getElementById('stage' + i);
+        if (i === currentPipelineStage) {
+          box.classList.add('active-stage');
+        } else {
+          box.classList.remove('active-stage');
+        }
+      }
+
+      const info = pipelineData[currentPipelineStage - 1];
+      document.getElementById('pipelineStageText').innerText = info.title;
+      document.getElementById('stageExplanation').innerHTML = info.text;
+      document.getElementById('stepPipelineBtn').innerText = `Next Stage (Step ${currentPipelineStage}/6) →`;
+    }
+
+    // Latency Race Simulator (Promise.all vs Waterfall)
+    let raceInterval = null;
+    function runLatencyRace() {
+      resetLatencyRace();
+      const playBtn = document.getElementById('racePlayBtn');
+      if (playBtn) playBtn.disabled = true;
+
+      const wfBar1 = document.getElementById('wfBar1');
+      const wfBar2 = document.getElementById('wfBar2');
+      const wfBar1Text = document.getElementById('wfBar1Text');
+      const wfBar2Text = document.getElementById('wfBar2Text');
+      const paBar1 = document.getElementById('paBar1');
+      const paBar2 = document.getElementById('paBar2');
+      const wfBadge = document.getElementById('wfStatusBadge');
+      const paBadge = document.getElementById('paStatusBadge');
+
+      if (wfBar1Text) wfBar1Text.style.display = 'inline';
+      if (wfBar2Text) wfBar2Text.style.display = 'inline';
+      if (wfBadge) wfBadge.innerHTML = `<span style="color: #60a5fa;">Running Task 1...</span>`;
+      if (paBadge) paBadge.innerHTML = `<span style="color: #34d399;">Running Tasks 1 & 2 Parallel...</span>`;
+
+      let elapsed = 0;
+      const realInterval = 25; // 25ms ticks
+      const step = 4; // simulated ms per tick
+
+      raceInterval = setInterval(() => {
+        elapsed += step;
+
+        // Promise.all (0 to 200ms simulated)
+        if (elapsed <= 200) {
+          const paPct = (elapsed / 200) * 50;
+          if (paBar1) paBar1.style.width = paPct + '%';
+          if (paBar2) paBar2.style.width = paPct + '%';
+        } else {
+          if (paBar1) paBar1.style.width = '50%';
+          if (paBar2) paBar2.style.width = '50%';
+          if (paBadge) paBadge.innerHTML = `<span style="color: #10b981; font-weight: 700;">✅ RESOLVED (200ms) - 2x Faster!</span>`;
+        }
+
+        // Waterfall (Task 1: 0-200ms, Task 2: 200-400ms)
+        if (elapsed <= 200) {
+          const wf1Pct = (elapsed / 200) * 50;
+          if (wfBar1) wfBar1.style.width = wf1Pct + '%';
+          if (wfBadge) wfBadge.innerHTML = `<span style="color: #60a5fa;">Task 1: ${elapsed}ms / 200ms (Task 2 waiting)</span>`;
+        } else if (elapsed <= 400) {
+          if (wfBar1) wfBar1.style.width = '50%';
+          const wf2Pct = ((elapsed - 200) / 200) * 50;
+          if (wfBar2) wfBar2.style.width = wf2Pct + '%';
+          if (wfBadge) wfBadge.innerHTML = `<span style="color: #f59e0b;">Task 2: ${elapsed - 200}ms / 200ms</span>`;
+        } else {
+          if (wfBar1) wfBar1.style.width = '50%';
+          if (wfBar2) wfBar2.style.width = '50%';
+          if (wfBadge) wfBadge.innerHTML = `<span style="color: #ef4444; font-weight: 700;">⚠️ RESOLVED (400ms) - High Latency</span>`;
+          clearInterval(raceInterval);
+          if (playBtn) playBtn.disabled = false;
+        }
+      }, realInterval);
+    }
+
+    function resetLatencyRace() {
+      if (raceInterval) clearInterval(raceInterval);
+      const playBtn = document.getElementById('racePlayBtn');
+      if (playBtn) playBtn.disabled = false;
+
+      const wfBar1 = document.getElementById('wfBar1');
+      const wfBar2 = document.getElementById('wfBar2');
+      const wfBar1Text = document.getElementById('wfBar1Text');
+      const wfBar2Text = document.getElementById('wfBar2Text');
+      const paBar1 = document.getElementById('paBar1');
+      const paBar2 = document.getElementById('paBar2');
+      const wfBadge = document.getElementById('wfStatusBadge');
+      const paBadge = document.getElementById('paStatusBadge');
+
+      if (wfBar1) wfBar1.style.width = '0%';
+      if (wfBar2) wfBar2.style.width = '0%';
+      if (paBar1) paBar1.style.width = '0%';
+      if (paBar2) paBar2.style.width = '0%';
+      if (wfBar1Text) wfBar1Text.style.display = 'none';
+      if (wfBar2Text) wfBar2Text.style.display = 'none';
+      if (wfBadge) wfBadge.innerHTML = 'Ready';
+      if (paBadge) paBadge.innerHTML = 'Ready';
+    }
+
+    // Initialize initial comparison tab
+    switchCmpTab(1);
+  </script>
+</body>
+</html>

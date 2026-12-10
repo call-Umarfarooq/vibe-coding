@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>MERN AI Bootcamp | Master Instructor Cockpit</title>
+  <link rel="stylesheet" href="styles/common.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="scripts/lesson-data.js"></script>
+  <script src="scripts/fullscreen.js"></script>
+  <style>
+    /* ==========================================================================
+       MINIMALIST COCKPIT LAYOUT & MOBILE RESPONSIVE ENGINE
+       ========================================================================== */
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-primary);
+    }
+
+    /* Master Cockpit Layout */
+    .cockpit-layout {
+      display: flex;
+      height: calc(100vh - 54px);
+      position: relative;
+      overflow: hidden;
+      background: var(--bg-primary);
+    }
+
+    /* Top Syllabus Progress Track */
+    .syllabus-progress-track {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.05);
+      z-index: 10;
+    }
+
+    .syllabus-progress-bar {
+      height: 100%;
+      width: 5%;
+      background: linear-gradient(90deg, var(--accent-indigo), var(--accent-cyan));
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Cockpit Header Custom Adjustments */
+    .header-bar {
+      height: 54px;
+      padding: 0 1.25rem;
+      position: relative;
+      gap: 0.75rem;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-left: auto;
+    }
+
+    .cockpit-badge {
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      color: var(--accent-cyan);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      background: rgba(6, 182, 212, 0.08);
+      padding: 2px 7px;
+      border-radius: var(--radius-full);
+      white-space: nowrap;
+    }
+
+    .btn-icon-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    /* Keyboard shortcut hint */
+    .kbd-hint {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-size: 0.65rem;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      line-height: 1;
+      margin-left: 0.25rem;
+    }
+
+    /* Lesson Stepper Pill */
+    .lesson-stepper {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .stepper-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .stepper-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    .stepper-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .stepper-counter {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      padding: 0 0.5rem;
+      min-width: 58px;
+      text-align: center;
+      user-select: none;
+    }
+
+    /* Quick Drawers Desktop Button Group */
+    .quick-drawers-desktop {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    /* Quick Tools Mobile Dropdown Button */
+    .tools-menu-btn {
+      display: none;
+    }
+
+    /* Floating Tools Menu Dropdown */
+    .tools-dropdown {
+      position: absolute;
+      top: 58px;
+      right: 1.25rem;
+      background: #0f131d;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 0.4rem;
+      display: none;
+      flex-direction: column;
+      gap: 0.25rem;
+      min-width: 220px;
+      z-index: 150;
+      box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .tools-dropdown.open {
+      display: flex;
+      animation: dropdownFade 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    @keyframes dropdownFade {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .tools-dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.55rem 0.8rem;
+      border-radius: var(--radius-md);
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tools-dropdown-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+    }
+
+    /* ==========================================================================
+       SIDEBAR & LESSON SYLLABUS
+       ========================================================================== */
+
+    .cockpit-sidebar {
+      width: 320px;
+      min-width: 320px;
+      max-width: 320px;
+      background: #0a0d14;
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      transition: margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 40;
+      height: 100%;
+    }
+
+    .cockpit-sidebar.collapsed {
+      margin-left: -320px;
+    }
+
+    .sidebar-header {
+      padding: 0.85rem 1rem 0.65rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      background: rgba(10, 13, 20, 0.95);
+    }
+
+    .sidebar-header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sidebar-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .sidebar-count-badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--accent-emerald);
+      background: var(--accent-emerald-subtle);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      padding: 1px 6px;
+      border-radius: var(--radius-full);
+    }
+
+    .sidebar-close-btn {
+      display: none;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+    }
+
+    .sidebar-close-btn:hover {
+      color: #fff;
+    }
+
+    /* Minimalist Search Box */
+    .sidebar-search-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    .sidebar-search-icon {
+      position: absolute;
+      left: 0.65rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-faint);
+      pointer-events: none;
+    }
+
+    .sidebar-search-input {
+      width: 100%;
+      background: #06080d;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 0.4rem 2rem 0.4rem 2rem;
+      font-size: 0.8rem;
+      font-family: var(--font-sans);
+      color: #fff;
+      transition: all 0.15s ease;
+    }
+
+    .sidebar-search-input:focus {
+      outline: none;
+      border-color: var(--border-focus);
+      background: #080b12;
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+    }
+
+    .sidebar-search-clear {
+      position: absolute;
+      right: 0.5rem;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: none;
+      color: var(--text-faint);
+      cursor: pointer;
+      padding: 2px 4px;
+      font-size: 0.75rem;
+      display: none;
+    }
+
+    .sidebar-search-clear:hover {
+      color: #fff;
+    }
+
+    /* Lesson Scroll List */
+    .lesson-scroll-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.65rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .module-group {
+      margin-bottom: 0.6rem;
+    }
+
+    .module-heading {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-faint);
+      padding: 0.6rem 0.65rem 0.35rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .lesson-item {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.5rem 0.65rem;
+      border-radius: var(--radius-md);
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+      font-family: var(--font-sans);
+      width: 100%;
+      position: relative;
+    }
+
+    .lesson-item:hover {
+      background: rgba(255, 255, 255, 0.04);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.04);
+    }
+
+    .lesson-item.active {
+      background: var(--accent-indigo-subtle);
+      border-color: rgba(99, 102, 241, 0.3);
+      color: #ffffff;
+    }
+
+    .lesson-item.active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 15%;
+      bottom: 15%;
+      width: 3px;
+      border-radius: 0 2px 2px 0;
+      background: var(--accent-indigo);
+    }
+
+    .lesson-num {
+      width: 24px;
+      height: 24px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.06);
+      font-size: 0.72rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .lesson-item:hover .lesson-num {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .lesson-item.active .lesson-num {
+      background: var(--accent-indigo);
+      color: #ffffff;
+      box-shadow: 0 1px 4px rgba(99, 102, 241, 0.4);
+    }
+
+    .lesson-name {
+      font-size: 0.82rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-grow: 1;
+    }
+
+    /* Mobile Backdrop Scrim */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 190;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    /* ==========================================================================
+       MAIN STAGE & TOOLBAR
+       ========================================================================== */
+
+    .cockpit-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: var(--bg-primary);
+      position: relative;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .stage-toolbar {
+      padding: 0 1.25rem;
+      height: 48px;
+      background: rgba(11, 14, 21, 0.95);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      flex-shrink: 0;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .stage-toolbar-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .stage-title-text {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stage-toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    /* Minimalist Segmented Control */
+    .tab-group {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 2px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.8rem;
+      font-size: 0.78rem;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: var(--font-sans);
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      color: #fff;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-tertiary);
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Viewport Area */
+    .stage-viewport {
+      flex: 1;
+      height: 100%;
+      width: 100%;
+      position: relative;
+      background: var(--bg-primary);
+      overflow: hidden;
+    }
+
+    iframe.deck-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: var(--bg-primary);
+    }
+
+    /* Teacher Markdown View */
+    .markdown-view {
+      width: 100%;
+      height: 100%;
+      overflow-y: auto;
+      padding: 2.25rem 2rem 5rem;
+      background: #080b11;
+      display: none;
+      box-sizing: border-box;
+    }
+
+    .markdown-inner {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .markdown-inner h1 {
+      font-size: 1.85rem;
+      margin-bottom: 0.85rem;
+      color: #ffffff;
+      padding-bottom: 0.65rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .markdown-inner h2 {
+      font-size: 1.25rem;
+      margin: 1.75rem 0 0.75rem;
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .markdown-inner h3 {
+      font-size: 1.05rem;
+      margin: 1.35rem 0 0.55rem;
+      color: #ffffff;
+    }
+
+    .markdown-inner p {
+      color: var(--text-secondary);
+      margin-bottom: 0.95rem;
+      line-height: 1.65;
+      font-size: 0.92rem;
+    }
+
+    .markdown-inner ul, .markdown-inner ol {
+      margin-left: 1.25rem;
+      margin-bottom: 1rem;
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+    }
+
+    .markdown-inner li {
+      margin-bottom: 0.4rem;
+      line-height: 1.6;
+    }
+
+    .markdown-inner pre {
+      background: #04060a;
+      padding: 1rem 1.15rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      overflow-x: auto;
+      margin: 1rem 0;
+      position: relative;
+    }
+
+    .markdown-inner code {
+      font-family: var(--font-mono);
+      color: #38bdf8;
+      font-size: 0.82rem;
+    }
+
+    .markdown-inner p code, .markdown-inner li code {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.8rem;
+    }
+
+    .markdown-inner table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.25rem 0;
+      font-size: 0.86rem;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .markdown-inner th, .markdown-inner td {
+      padding: 0.7rem 0.9rem;
+      border: 1px solid var(--border-color);
+      text-align: left;
+    }
+
+    .markdown-inner th {
+      background: rgba(255, 255, 255, 0.03);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .markdown-inner hr {
+      border: 0;
+      border-top: 1px solid var(--border-color);
+      margin: 1.75rem 0;
+    }
+
+    .markdown-inner blockquote {
+      border-left: 3px solid var(--accent-indigo);
+      background: var(--accent-indigo-subtle);
+      padding: 0.75rem 1rem;
+      border-radius: 0 var(--radius-md) var(--radius-md) 0;
+      margin: 1rem 0;
+      color: #c7d2fe;
+    }
+
+    /* ==========================================================================
+       RESPONSIVE MODAL & BOTTOM SHEET
+       ========================================================================== */
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 300;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .modal-box {
+      background: #0d1017;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-xl);
+      width: 100%;
+      max-width: 820px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+      position: relative;
+      overflow: hidden;
+      animation: modalScaleIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    @keyframes modalScaleIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .modal-header {
+      padding: 0.9rem 1.25rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(13, 16, 23, 0.95);
+    }
+
+    .modal-header-title {
+      color: #ffffff;
+      font-size: 1.05rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .modal-body {
+      padding: 1.35rem;
+      overflow-y: auto;
+      flex: 1;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    .close-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .close-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    /* Modal Search Bar */
+    .modal-search-input {
+      width: 100%;
+      background: #05070c;
+      color: #fff;
+      border: 1px solid var(--border-color);
+      padding: 0.55rem 0.85rem;
+      border-radius: var(--radius-md);
+      font-size: 0.86rem;
+      font-family: var(--font-sans);
+      transition: border-color 0.15s ease;
+    }
+
+    .modal-search-input:focus {
+      outline: none;
+      border-color: var(--border-focus);
+    }
+
+    /* Toast Notification */
+    .toast-notice {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: rgba(15, 19, 28, 0.95);
+      border: 1px solid var(--accent-indigo);
+      color: #fff;
+      padding: 0.55rem 1rem;
+      border-radius: var(--radius-md);
+      font-size: 0.8rem;
+      display: none;
+      align-items: center;
+      gap: 0.5rem;
+      box-shadow: var(--shadow-md);
+      z-index: 1000;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    /* ==========================================================================
+       MOBILE RESPONSIVENESS BREAKPOINTS
+       ========================================================================== */
+
+    /* Tablet & Medium Screens (<= 1080px) */
+    @media (max-width: 1080px) {
+      .quick-drawers-desktop {
+        display: none;
+      }
+
+      .tools-menu-btn {
+        display: inline-flex;
+      }
+    }
+
+    /* Mobile Breakpoint (<= 900px): Off-Canvas Sidebar Drawer */
+    @media (max-width: 900px) {
+      .header-bar {
+        padding: 0 0.85rem;
+      }
+
+      .cockpit-layout {
+        height: calc(100vh - 54px);
+      }
+
+      .sidebar-backdrop {
+        display: block;
+      }
+
+      .sidebar-backdrop.active {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .cockpit-sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: min(320px, 85vw);
+        min-width: unset;
+        max-width: unset;
+        z-index: 250;
+        transform: translateX(-100%);
+        box-shadow: var(--shadow-lg);
+        border-right: 1px solid rgba(255, 255, 255, 0.12);
+        margin-left: 0 !important;
+        transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      .cockpit-sidebar.open {
+        transform: translateX(0);
+      }
+
+      .sidebar-close-btn {
+        display: block;
+      }
+    }
+
+    /* Small Mobile Phones (<= 768px) */
+    @media (max-width: 768px) {
+      .header-bar {
+        height: 50px;
+        padding: 0 0.65rem;
+      }
+
+      .cockpit-layout {
+        height: calc(100vh - 50px);
+      }
+
+      .cockpit-badge {
+        display: none;
+      }
+
+      .logo-badge span {
+        font-size: 0.88rem;
+      }
+
+      .stepper-counter {
+        min-width: 48px;
+        font-size: 0.74rem;
+        padding: 0 0.25rem;
+      }
+
+      .stepper-btn {
+        width: 26px;
+        height: 26px;
+      }
+
+      /* Stack Toolbar into Clean 2 Rows */
+      .stage-toolbar {
+        height: auto;
+        padding: 0.45rem 0.75rem;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.4rem;
+      }
+
+      .stage-toolbar-meta {
+        justify-content: space-between;
+      }
+
+      .stage-toolbar-controls {
+        justify-content: space-between;
+        width: 100%;
+      }
+
+      .tab-group {
+        flex: 1;
+      }
+
+      .tab-btn {
+        flex: 1;
+        justify-content: center;
+        padding: 0.35rem 0.5rem;
+        font-size: 0.74rem;
+      }
+
+      .markdown-view {
+        padding: 1.25rem 1rem 4rem;
+      }
+
+      /* Bottom Sheet Modal on Phones */
+      .modal-overlay {
+        padding: 0;
+        align-items: flex-end;
+      }
+
+      .modal-box {
+        max-width: 100%;
+        max-height: 90vh;
+        border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+        border-bottom: none;
+        animation: sheetSlideUp 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      @keyframes sheetSlideUp {
+        from { transform: translateY(100%); }
+        to { transform: translateY(0); }
+      }
+
+      .modal-header {
+        padding: 0.75rem 1rem;
+      }
+
+      .modal-body {
+        padding: 1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Master Navigation Bar -->
+  <header class="header-bar">
+    <div class="header-left">
+      <!-- Toggle Sidebar Button with Minimalist Vector Icon -->
+      <button id="toggleSidebarBtn" class="btn btn-secondary" onclick="toggleSidebar()" title="Toggle Syllabus (Shortcut: S)" style="padding: 0.35rem 0.65rem;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+        <span class="btn-text" style="font-size: 0.8rem; font-weight: 600;">Syllabus</span>
+        <span class="kbd-hint">S</span>
+      </button>
+
+      <!-- Brand Mark -->
+      <a href="#" class="logo-badge" onclick="event.preventDefault(); selectLesson(0);">
+        <div class="logo-icon">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+        </div>
+        <span>MERN AI <span class="cockpit-badge">Cockpit</span></span>
+      </a>
+    </div>
+
+    <!-- Right Controls: Quick Tools & Lesson Stepper -->
+    <div class="header-right">
+      
+      <!-- Desktop Quick Drawers Button Row -->
+      <div class="quick-drawers-desktop">
+        <button class="btn btn-secondary" onclick="openModal('glossary')" title="Search all terminologies & definitions" style="padding: 0.35rem 0.7rem; font-size: 0.78rem;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-cyan);">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          <span>Dictionary</span>
+        </button>
+
+        <button class="btn btn-secondary" onclick="openModal('where')" title="Where files and code belong" style="padding: 0.35rem 0.7rem; font-size: 0.78rem;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-indigo);">
+            <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
+            <line x1="8" y1="2" x2="8" y2="18"></line>
+            <line x1="16" y1="6" x2="16" y2="22"></line>
+          </svg>
+          <span>Matrix</span>
+        </button>
+
+        <button class="btn btn-secondary" onclick="openModal('prompts')" title="AI Prompting Recipes for Cursor & Antigravity" style="padding: 0.35rem 0.7rem; font-size: 0.78rem;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-amber);">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+          </svg>
+          <span>AI Prompts</span>
+        </button>
+
+        <button class="btn btn-secondary" onclick="openModal('debug')" title="4-Layer Debugging Handbook" style="padding: 0.35rem 0.7rem; font-size: 0.78rem;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-rose);">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+            <line x1="8" y1="21" x2="16" y2="21"></line>
+            <line x1="12" y1="17" x2="12" y2="21"></line>
+          </svg>
+          <span>Debug</span>
+        </button>
+      </div>
+
+      <!-- Mobile/Tablet Tools Dropdown Button -->
+      <button class="btn btn-secondary tools-menu-btn" onclick="toggleToolsMenu()" style="padding: 0.35rem 0.65rem; font-size: 0.78rem;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>Tools ▾</span>
+      </button>
+
+      <!-- Tools Dropdown Menu (Collapsible Popover) -->
+      <div id="toolsDropdown" class="tools-dropdown">
+        <button class="tools-dropdown-item" onclick="openModal('glossary'); closeToolsMenu();">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-cyan);">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          <span>Tech Dictionary</span>
+        </button>
+        <button class="tools-dropdown-item" onclick="openModal('where'); closeToolsMenu();">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-indigo);">
+            <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
+            <line x1="8" y1="2" x2="8" y2="18"></line>
+            <line x1="16" y1="6" x2="16" y2="22"></line>
+          </svg>
+          <span>Where Does It Go?</span>
+        </button>
+        <button class="tools-dropdown-item" onclick="openModal('prompts'); closeToolsMenu();">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-amber);">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+          </svg>
+          <span>AI Prompts Recipes</span>
+        </button>
+        <button class="tools-dropdown-item" onclick="openModal('debug'); closeToolsMenu();">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-rose);">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+            <line x1="8" y1="21" x2="16" y2="21"></line>
+            <line x1="12" y1="17" x2="12" y2="21"></line>
+          </svg>
+          <span>Debugging Handbook</span>
+        </button>
+      </div>
+
+      <!-- Minimalist Lesson Stepper Widget -->
+      <div class="lesson-stepper">
+        <button id="prevBtn" class="stepper-btn" onclick="prevLesson()" title="Previous Lesson (Left Arrow)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <span id="lessonCounter" class="stepper-counter">01 / 19</span>
+        <button id="nextBtn" class="stepper-btn" onclick="nextLesson()" title="Next Lesson (Right Arrow)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- Razor-thin progress line -->
+    <div class="syllabus-progress-track">
+      <div id="syllabusProgressBar" class="syllabus-progress-bar"></div>
+    </div>
+  </header>
+
+  <!-- Cockpit Container -->
+  <div class="cockpit-layout">
+    
+    <!-- Mobile Backdrop Scrim -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="closeSidebarMobile()"></div>
+
+    <!-- Sidebar: 19 Lessons Syllabus -->
+    <aside id="sidebar" class="cockpit-sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-header-top">
+          <span class="sidebar-title">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+              <polyline points="10 9 9 9 8 9"></polyline>
+            </svg>
+            Syllabus
+          </span>
+          <div style="display: flex; align-items: center; gap: 0.4rem;">
+            <span id="sidebarCount" class="sidebar-count-badge">19 Lessons</span>
+            <button class="sidebar-close-btn" onclick="closeSidebarMobile()" title="Close Syllabus Drawer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Real-time Filter Input -->
+        <div class="sidebar-search-wrap">
+          <svg class="sidebar-search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="lessonSearchInput" class="sidebar-search-input" placeholder="Filter lessons (Press /)..." oninput="filterLessons()" autocomplete="off">
+          <button id="sidebarSearchClear" class="sidebar-search-clear" onclick="clearLessonSearch()" title="Clear filter">✕</button>
+        </div>
+      </div>
+
+      <!-- Lesson List -->
+      <div class="lesson-scroll-list" id="lessonList">
+        <!-- Dynamically rendered -->
+      </div>
+    </aside>
+
+    <!-- Main Stage Viewport -->
+    <main class="cockpit-stage">
+      
+      <!-- Stage Toolbar -->
+      <div class="stage-toolbar">
+        <div class="stage-toolbar-meta">
+          <span id="activeClassTag" class="card-tag tag-foundation" style="margin-bottom: 0;">Module 1</span>
+          <span id="activeLessonTitle" class="stage-title-text">01. How Web Works & AI Setup</span>
+        </div>
+
+        <div class="stage-toolbar-controls">
+          <!-- Segmented Tab Switcher -->
+          <div class="tab-group">
+            <button id="tabVisualizer" class="tab-btn active" onclick="switchView('visualizer')" title="Switch to Interactive Visualizer Deck (Shortcut: 1)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                <line x1="8" y1="21" x2="16" y2="21"></line>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+              </svg>
+              <span>Deck & Visuals</span>
+            </button>
+            <button id="tabNotes" class="tab-btn" onclick="switchView('notes')" title="Switch to Teacher Plan & Lecture Script (Shortcut: 2)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              <span>Teacher Plan</span>
+            </button>
+          </div>
+
+          <!-- Open in New Tab Button -->
+          <button id="openNewTabBtn" class="btn btn-secondary" onclick="openCurrentInNewTab()" title="Open visualizer in standalone window" style="padding: 0.3rem 0.6rem;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+          </button>
+
+          <!-- Fullscreen Toggle -->
+          <button id="toggleFullscreenBtn" class="btn btn-fullscreen" onclick="toggleCockpitFullscreen()" title="Presentation Mode (Shortcut: F)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <span class="fs-text">Fullscreen</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Stage Viewports -->
+      <div class="stage-viewport">
+        <!-- Interactive Visualizer Deck Iframe -->
+        <iframe id="deckIframe" class="deck-frame" src="lessons/lesson-01/visualizer.html" allow="fullscreen" allowfullscreen="true" title="Interactive Lesson Deck"></iframe>
+
+        <!-- Teacher Markdown Plan View -->
+        <div id="notesContainer" class="markdown-view">
+          <div class="markdown-inner">
+            <div id="markdownContent">Loading lesson plan notes...</div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+  </div>
+
+  <!-- Global Modal for Cheat Sheets & Tech Dictionary -->
+  <div id="cheatSheetModal" class="modal-overlay" onclick="closeModal(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-header-title">
+          <span id="modalIcon">📖</span>
+          <span id="modalTitle">Cheat Sheet</span>
+        </div>
+        <button class="close-btn" onclick="closeModal()" title="Close (Esc)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="modalBody" class="modal-body">
+        Loading content...
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastNotice" class="toast-notice">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-emerald);">
+      <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>
+    <span id="toastMsg">Action completed</span>
+  </div>
+
+  <script>
+    // ==========================================================================
+    // Complete 19-Class Master Database
+    // ==========================================================================
+    const lessons = [
+      { num: "01", id: "lesson-01", title: "How Web Works & AI Setup", mod: "Module 1: Foundations", tag: "tag-foundation" },
+      { num: "02", id: "lesson-02", title: "Visual Anatomy (HTML & CSS)", mod: "Module 1: Foundations", tag: "tag-foundation" },
+      { num: "03", id: "lesson-03", title: "JS as System Glue (Data Shapes)", mod: "Module 1: Foundations", tag: "tag-foundation" },
+      
+      { num: "04", id: "lesson-04", title: "Backend Model & Express Server", mod: "Module 2: Backend", tag: "tag-backend" },
+      { num: "05", id: "lesson-05", title: "REST APIs & HTTP Language", mod: "Module 2: Backend", tag: "tag-backend" },
+      { num: "06", id: "lesson-06", title: "MongoDB & Mongoose Schemas", mod: "Module 2: Backend", tag: "tag-backend" },
+      { num: "07", id: "lesson-07", title: "Database CRUD (MVC Pattern)", mod: "Module 2: Backend", tag: "tag-backend" },
+      { num: "08", id: "lesson-08", title: "Auth & Security (JWT & Bcrypt)", mod: "Module 2: Backend", tag: "tag-backend" },
+      { num: "08-B", id: "lesson-08-b", title: "Auth Token Journey & TLS Deep Dive", mod: "Module 2: Backend", tag: "tag-backend" },
+      
+      { num: "09", id: "lesson-09", title: "React Thinking & Components", mod: "Module 3: Frontend", tag: "tag-frontend" },
+      { num: "10", id: "lesson-10", title: "State & Interactivity (useState)", mod: "Module 3: Frontend", tag: "tag-frontend" },
+      { num: "11", id: "lesson-11", title: "Fetching Real Data (useEffect)", mod: "Module 3: Frontend", tag: "tag-frontend" },
+      { num: "12", id: "lesson-12", title: "Multi-Page Navigation (Router)", mod: "Module 3: Frontend", tag: "tag-frontend" },
+      { num: "13", id: "lesson-13", title: "Frontend Auth & Protected Routes", mod: "Module 3: Frontend", tag: "tag-frontend" },
+      
+      { num: "14", id: "lesson-14", title: "Full-Stack Handshake & CORS", mod: "Module 4: Full-Stack", tag: "tag-fullstack" },
+      { num: "15", id: "lesson-15", title: "Capstone Architecture & PRD", mod: "Module 4: Full-Stack", tag: "tag-fullstack" },
+      { num: "16", id: "lesson-16", title: "Live Capstone Assembly & Search", mod: "Module 4: Full-Stack", tag: "tag-fullstack" },
+      
+      { num: "17", id: "lesson-17", title: "Modern Debugging Masterclass", mod: "Module 5: Deploy", tag: "tag-deploy" },
+      { num: "18", id: "lesson-18", title: "Going Live & Demo Day!", mod: "Module 5: Deploy", tag: "tag-deploy" }
+    ];
+
+    let currentIndex = 0;
+    let currentView = 'visualizer';
+    let searchQuery = '';
+
+    // Build Minimalist Sidebar with Module Grouping & Search
+    function buildSidebar() {
+      const list = document.getElementById('lessonList');
+      list.innerHTML = '';
+      
+      const filtered = lessons.map((l, originalIdx) => ({ ...l, originalIdx }))
+        .filter(l => {
+          if (!searchQuery) return true;
+          const q = searchQuery.toLowerCase();
+          return l.title.toLowerCase().includes(q) ||
+                 l.num.toLowerCase().includes(q) ||
+                 l.mod.toLowerCase().includes(q);
+        });
+
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div style="padding: 2rem 1rem; text-align: center; color: var(--text-faint); font-size: 0.85rem;">
+            <p>No lessons match "<strong>${escapeHtml(searchQuery)}</strong>"</p>
+            <button class="btn btn-secondary" onclick="clearLessonSearch()" style="margin-top: 0.75rem; font-size: 0.75rem; padding: 0.3rem 0.7rem;">Clear Filter</button>
+          </div>
+        `;
+        document.getElementById('sidebarCount').innerText = `0 / ${lessons.length}`;
+        return;
+      }
+
+      document.getElementById('sidebarCount').innerText = `${filtered.length} / ${lessons.length}`;
+
+      let currentModule = '';
+      let currentGroupDiv = null;
+
+      filtered.forEach((l) => {
+        if (l.mod !== currentModule) {
+          currentModule = l.mod;
+          
+          currentGroupDiv = document.createElement('div');
+          currentGroupDiv.className = 'module-group';
+          
+          const h = document.createElement('div');
+          h.className = 'module-heading';
+          h.innerHTML = `
+            <span>${currentModule}</span>
+          `;
+          currentGroupDiv.appendChild(h);
+          list.appendChild(currentGroupDiv);
+        }
+
+        const item = document.createElement('button');
+        const isActive = l.originalIdx === currentIndex;
+        item.className = `lesson-item ${isActive ? 'active' : ''}`;
+        item.id = `lesson-btn-${l.originalIdx}`;
+        item.onclick = () => {
+          selectLesson(l.originalIdx);
+          if (window.innerWidth <= 900) {
+            closeSidebarMobile();
+          }
+        };
+
+        item.innerHTML = `
+          <div class="lesson-num">${l.num}</div>
+          <div class="lesson-name" title="${l.num}. ${l.title}">${l.title}</div>
+        `;
+        currentGroupDiv.appendChild(item);
+      });
+    }
+
+    // Select Lesson & Update All Viewports
+    function selectLesson(idx) {
+      if (idx < 0 || idx >= lessons.length) return;
+      currentIndex = idx;
+      const l = lessons[currentIndex];
+
+      // Update Active class in sidebar
+      document.querySelectorAll('.lesson-item').forEach((b) => {
+        b.classList.remove('active');
+      });
+      const activeBtn = document.getElementById(`lesson-btn-${currentIndex}`);
+      if (activeBtn) activeBtn.classList.add('active');
+
+      // Update Header info & Progress bar
+      document.getElementById('lessonCounter').innerText = `${l.num} / ${lessons.length}`;
+      document.getElementById('activeLessonTitle').innerText = `${l.num}. ${l.title}`;
+      
+      const tag = document.getElementById('activeClassTag');
+      tag.innerText = l.mod.split(':')[0]; // e.g. "Module 1"
+      tag.className = `card-tag ${l.tag}`;
+
+      // Update Stepper buttons state
+      document.getElementById('prevBtn').disabled = currentIndex === 0;
+      document.getElementById('nextBtn').disabled = currentIndex === lessons.length - 1;
+
+      // Progress bar percentage
+      const progressPct = Math.round(((currentIndex + 1) / lessons.length) * 100);
+      document.getElementById('syllabusProgressBar').style.width = `${progressPct}%`;
+
+      // Update Viewport iframe
+      const iframe = document.getElementById('deckIframe');
+      iframe.src = `lessons/${l.id}/visualizer.html`;
+
+      // Load Markdown notes
+      loadMarkdownNotes(l.id);
+
+      // Save State
+      try {
+        localStorage.setItem('mern_active_lesson', currentIndex);
+      } catch (e) {}
+    }
+
+    function prevLesson() {
+      if (currentIndex > 0) selectLesson(currentIndex - 1);
+    }
+
+    function nextLesson() {
+      if (currentIndex < lessons.length - 1) selectLesson(currentIndex + 1);
+    }
+
+    // Toggle Sidebar (Desktop collapse vs Mobile Drawer)
+    function toggleSidebar() {
+      const sb = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      
+      if (window.innerWidth <= 900) {
+        sb.classList.toggle('open');
+        backdrop.classList.toggle('active', sb.classList.contains('open'));
+      } else {
+        sb.classList.toggle('collapsed');
+      }
+    }
+
+    function closeSidebarMobile() {
+      const sb = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      sb.classList.remove('open');
+      backdrop.classList.remove('active');
+    }
+
+    // Search and Filter Lessons in Real-Time
+    function filterLessons() {
+      const input = document.getElementById('lessonSearchInput');
+      const clearBtn = document.getElementById('sidebarSearchClear');
+      searchQuery = input.value.trim();
+      clearBtn.style.display = searchQuery ? 'block' : 'none';
+      buildSidebar();
+    }
+
+    function clearLessonSearch() {
+      const input = document.getElementById('lessonSearchInput');
+      input.value = '';
+      searchQuery = '';
+      document.getElementById('sidebarSearchClear').style.display = 'none';
+      buildSidebar();
+      input.focus();
+    }
+
+    // Switch View (Visualizer vs Notes)
+    function switchView(view) {
+      currentView = view;
+      const iframe = document.getElementById('deckIframe');
+      const notes = document.getElementById('notesContainer');
+      const bVis = document.getElementById('tabVisualizer');
+      const bNot = document.getElementById('tabNotes');
+
+      if (view === 'visualizer') {
+        iframe.style.display = 'block';
+        notes.style.display = 'none';
+        bVis.classList.add('active');
+        bNot.classList.remove('active');
+      } else {
+        iframe.style.display = 'none';
+        notes.style.display = 'block';
+        bVis.classList.remove('active');
+        bNot.classList.add('active');
+      }
+    }
+
+    // Open Current Visualizer in Standalone Window / Projector Tab
+    function openCurrentInNewTab() {
+      const l = lessons[currentIndex];
+      window.open(`lessons/${l.id}/visualizer.html`, '_blank');
+    }
+
+    // Toggle Mobile Tools Menu Dropdown
+    function toggleToolsMenu() {
+      const menu = document.getElementById('toolsDropdown');
+      menu.classList.toggle('open');
+    }
+
+    function closeToolsMenu() {
+      const menu = document.getElementById('toolsDropdown');
+      menu.classList.remove('open');
+    }
+
+    // Close tools dropdown if clicked outside
+    document.addEventListener('click', (e) => {
+      const menu = document.getElementById('toolsDropdown');
+      const btn = document.querySelector('.tools-menu-btn');
+      if (menu.classList.contains('open') && !menu.contains(e.target) && !btn.contains(e.target)) {
+        menu.classList.remove('open');
+      }
+    });
+
+    // Load Markdown Plan (Works with file:// protocol and offline)
+    async function loadMarkdownNotes(lessonId) {
+      const container = document.getElementById('markdownContent');
+      let markdownText = '';
+
+      if (window.LESSON_DATA && window.LESSON_DATA[lessonId]) {
+        markdownText = window.LESSON_DATA[lessonId];
+      } else {
+        try {
+          const res = await fetch(`lessons/${lessonId}/README.md`);
+          if (res.ok) markdownText = await res.text();
+        } catch (e) {
+          console.warn('Local fetch unavailable, relying on LESSON_DATA');
+        }
+      }
+
+      if (markdownText) {
+        if (window.marked) {
+          container.innerHTML = marked.parse(markdownText);
+          attachCodeCopyButtons(container);
+        } else {
+          container.innerHTML = `<pre style="white-space: pre-wrap;">${escapeHtml(markdownText)}</pre>`;
+        }
+      } else {
+        container.innerHTML = `<p style="color: var(--accent-rose);">Could not load lesson plan README.md automatically. Open file directly at: <code>lessons/${lessonId}/README.md</code></p>`;
+      }
+    }
+
+    // Attach Copy Button to Markdown Code Blocks
+    function attachCodeCopyButtons(container) {
+      container.querySelectorAll('pre').forEach((pre) => {
+        if (pre.querySelector('.copy-btn')) return;
+        const code = pre.querySelector('code');
+        if (!code) return;
+
+        const btn = document.createElement('button');
+        btn.className = 'copy-btn';
+        btn.style.position = 'absolute';
+        btn.style.top = '0.5rem';
+        btn.style.right = '0.5rem';
+        btn.innerHTML = `
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span>Copy</span>
+        `;
+        btn.onclick = () => {
+          navigator.clipboard.writeText(code.innerText).then(() => {
+            btn.innerHTML = `
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-emerald);">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>Copied!</span>
+            `;
+            showToast('Code copied to clipboard');
+            setTimeout(() => {
+              btn.innerHTML = `
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span>Copy</span>
+              `;
+            }, 2000);
+          });
+        };
+        pre.appendChild(btn);
+      });
+    }
+
+    // Keyboard Shortcuts (Arrow Left, Arrow Right, S, F, 1, 2, /, Esc)
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+        if (e.key === 'Escape') {
+          e.target.blur();
+          closeModal();
+          closeToolsMenu();
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowRight') nextLesson();
+      if (e.key === 'ArrowLeft') prevLesson();
+      if (e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        toggleSidebar();
+      }
+      if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        toggleCockpitFullscreen();
+      }
+      if (e.key === '1') switchView('visualizer');
+      if (e.key === '2') switchView('notes');
+      if (e.key === '/') {
+        e.preventDefault();
+        const searchInput = document.getElementById('lessonSearchInput');
+        if (searchInput) searchInput.focus();
+      }
+      if (e.key === 'Escape') {
+        closeModal();
+        closeSidebarMobile();
+        closeToolsMenu();
+      }
+    });
+
+    // Toggle Cockpit Fullscreen
+    function toggleCockpitFullscreen() {
+      const stageViewport = document.querySelector('.stage-viewport');
+      const iframe = document.getElementById('deckIframe');
+      const fsBtn = document.getElementById('toggleFullscreenBtn');
+
+      if (currentView === 'visualizer' && iframe && iframe.contentWindow) {
+        try {
+          if (iframe.contentWindow.toggleInteractiveFullscreen) {
+            const doc = iframe.contentDocument || iframe.contentWindow.document;
+            const primary = doc.getElementById('interactiveSimulatorBlock') || doc.querySelector('.section-block.flagship-simulator, .section-block:has(.sim-container), .section-block');
+            if (primary) {
+              iframe.contentWindow.toggleInteractiveFullscreen(primary);
+              return;
+            }
+          }
+        } catch (e) {}
+      }
+
+      // Native stage fullscreen fallback
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+        if (fsBtn) {
+          fsBtn.classList.remove('active');
+          fsBtn.querySelector('.fs-text').innerText = 'Fullscreen';
+        }
+      } else {
+        if (stageViewport.requestFullscreen) {
+          stageViewport.requestFullscreen().catch(() => {});
+          if (fsBtn) {
+            fsBtn.classList.add('active');
+            fsBtn.querySelector('.fs-text').innerText = 'Exit';
+          }
+        }
+      }
+    }
+
+    // Listen for messages from inside iframe
+    window.addEventListener('message', (e) => {
+      const fsBtn = document.getElementById('toggleFullscreenBtn');
+      if (!fsBtn) return;
+      if (e.data && e.data.type === 'INTERACTIVE_FULLSCREEN_ENTER') {
+        fsBtn.classList.add('active');
+        fsBtn.querySelector('.fs-text').innerText = 'Exit';
+      } else if (e.data && e.data.type === 'INTERACTIVE_FULLSCREEN_EXIT') {
+        fsBtn.classList.remove('active');
+        fsBtn.querySelector('.fs-text').innerText = 'Fullscreen';
+      }
+    });
+
+    // Cheat Sheet Modals (Works with file:// protocol and offline)
+    async function openModal(type) {
+      const modal = document.getElementById('cheatSheetModal');
+      const title = document.getElementById('modalTitle');
+      const icon = document.getElementById('modalIcon');
+      const body = document.getElementById('modalBody');
+      modal.style.display = 'flex';
+
+      let file = '';
+      if (type === 'glossary') {
+        icon.innerText = '📖';
+        title.innerText = 'Beginner Tech Dictionary (All Lessons)';
+        
+        let html = `
+          <div style="margin-bottom: 1.25rem;">
+            <input type="text" id="glossarySearch" class="modal-search-input" placeholder="Type to search terms (e.g. JWT, CORS, Prop, Middleware, State, ObjectId)..." oninput="filterGlossary()">
+          </div>
+          <div id="glossaryContainer" style="display: flex; flex-direction: column; gap: 1.25rem;">
+        `;
+        
+        for (const [lid, terms] of Object.entries(window.GLOSSARY || {})) {
+          const lObj = lessons.find(l => l.id === lid);
+          const lTitle = lObj ? `${lObj.num}. ${lObj.title} (${lObj.mod})` : lid;
+          html += `
+            <div class="glossary-lesson-group">
+              <h4 style="color: var(--accent-cyan); margin-bottom: 0.5rem; font-size: 0.88rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.35rem; display: flex; align-items: center; justify-content: space-between;">
+                <span>${lTitle}</span>
+                <span style="font-size: 0.72rem; color: var(--text-faint); font-weight: 500;">${terms.length} terms</span>
+              </h4>
+              <div style="display: grid; grid-template-columns: 1fr; gap: 0.5rem;">
+          `;
+          for (const [term, def] of terms) {
+            html += `
+              <div class="glossary-term-item" style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); padding: 0.75rem 0.85rem; border-radius: var(--radius-md);">
+                <strong style="color: #fff; font-size: 0.88rem; display: block; margin-bottom: 0.2rem;">${term}</strong>
+                <p style="color: var(--text-secondary); font-size: 0.82rem; line-height: 1.55; margin: 0;">${def}</p>
+              </div>
+            `;
+          }
+          html += `</div></div>`;
+        }
+        html += '</div>';
+        body.innerHTML = html;
+        setTimeout(() => {
+          const search = document.getElementById('glossarySearch');
+          if (search) search.focus();
+        }, 50);
+        return;
+      } else if (type === 'where') {
+        icon.innerText = '🗺️';
+        title.innerText = 'Where Does It Go? Placement Matrix';
+        file = 'cheat-sheets/where-does-it-go.md';
+      } else if (type === 'prompts') {
+        icon.innerText = '🤖';
+        title.innerText = 'AI Prompting Recipes Guide';
+        file = 'cheat-sheets/ai-prompting-guide.md';
+      } else if (type === 'debug') {
+        icon.innerText = '🔍';
+        title.innerText = '4-Layer Debugging Handbook';
+        file = 'cheat-sheets/debugging-handbook.md';
+      }
+
+      let mdText = '';
+      if (window.CHEAT_SHEETS && window.CHEAT_SHEETS[type]) {
+        mdText = window.CHEAT_SHEETS[type];
+      } else {
+        try {
+          const res = await fetch(file);
+          if (res.ok) mdText = await res.text();
+        } catch (e) {
+          console.warn('Local fetch unavailable');
+        }
+      }
+
+      if (mdText) {
+        if (window.marked) {
+          body.innerHTML = `<div class="markdown-inner">${marked.parse(mdText)}</div>`;
+          attachCodeCopyButtons(body);
+        } else {
+          body.innerHTML = `<pre style="white-space: pre-wrap;">${escapeHtml(mdText)}</pre>`;
+        }
+      } else {
+        body.innerHTML = `<p>Failed to load ${file}. You can open it directly in VS Code.</p>`;
+      }
+    }
+
+    function closeModal(e) {
+      if (e && e.target && e.target !== e.currentTarget && !e.target.classList.contains('close-btn')) return;
+      document.getElementById('cheatSheetModal').style.display = 'none';
+    }
+
+    window.filterGlossary = function() {
+      const q = document.getElementById('glossarySearch').value.toLowerCase().trim();
+      const items = document.querySelectorAll('.glossary-term-item');
+      items.forEach(it => {
+        const text = it.innerText.toLowerCase();
+        it.style.display = text.includes(q) ? 'block' : 'none';
+      });
+    };
+
+    // Minimalist Toast Notification
+    function showToast(msg) {
+      const toast = document.getElementById('toastNotice');
+      document.getElementById('toastMsg').innerText = msg;
+      toast.style.display = 'flex';
+      setTimeout(() => {
+        toast.style.display = 'none';
+      }, 2400);
+    }
+
+    // Helper: Escape HTML strings
+    function escapeHtml(str) {
+      return (str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Initialize Application
+    const saved = localStorage.getItem('mern_active_lesson');
+    if (saved !== null) {
+      currentIndex = parseInt(saved, 10) || 0;
+    }
+    buildSidebar();
+    selectLesson(currentIndex);
+  </script>
+</body>
+</html>
